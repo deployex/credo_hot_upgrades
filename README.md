@@ -95,10 +95,10 @@ A closure stored through several indirections (a variable built in one function,
 Bump `@version` in `mix.exs` in its own PR, merge it to `main`, then from `main`:
 
 ```
-git tag vX.Y.Z
-git push origin vX.Y.Z
-mix hex.publish
+mix release
 ```
+
+Tags the commit, pushes it and the tag, and publishes to Hex.
 
 ## License
 
