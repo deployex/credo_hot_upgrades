@@ -11,13 +11,16 @@ defmodule CredoHotUpgrades.AST do
   True for an anonymous function (`fn ... end`) or a capture of a *local*
   function (`&foo/1`, `&(&1 + 1)`).
 
-  False for a capture of a remote function (`&Module.foo/1`), since that
-  always resolves through the module and survives a hot upgrade of the
-  module that merely captured it.
+  False for a capture of a remote function, whatever names the module:
+  an alias (`&Module.foo/1`), `__MODULE__` (`&__MODULE__.foo/1`), an atom
+  (`&:erlang.send/2`) or a variable (`&module.foo/1`). All of them resolve
+  through the module by name when called, and survive a hot upgrade of the
+  module that merely captured them.
   """
   def closure?({:fn, _, _}), do: true
 
-  def closure?({:&, _, [{:/, _, [{{:., _, [{:__aliases__, _, _}, _fun]}, _, _}, _arity]}]}) do
+  def closure?({:&, _, [{:/, _, [{{:., _, [_module, fun]}, _, []}, arity]}]})
+      when is_atom(fun) and is_integer(arity) do
     false
   end
 
