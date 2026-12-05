@@ -45,4 +45,14 @@ defmodule CredoHotUpgrades.Check.LocalAcceptLoopTest do
 
     assert [] = issues(LocalAcceptLoop, source)
   end
+
+  test "does not crash on a remote call through __MODULE__.Sub" do
+    source = """
+    defmodule MyApp.Terminal do
+      def new(attrs), do: __MODULE__.Supervisor.new(attrs)
+    end
+    """
+
+    assert [] = issues(LocalAcceptLoop, source)
+  end
 end

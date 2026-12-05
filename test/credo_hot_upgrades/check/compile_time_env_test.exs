@@ -50,4 +50,14 @@ defmodule CredoHotUpgrades.Check.CompileTimeEnvTest do
 
     assert [] = issues(CompileTimeEnv, source)
   end
+
+  test "does not crash on a typespec through __MODULE__.Sub" do
+    source = """
+    defmodule MyApp.Config do
+      @type t :: %__MODULE__{options: __MODULE__.Options.t() | nil}
+    end
+    """
+
+    assert [] = issues(CompileTimeEnv, source)
+  end
 end

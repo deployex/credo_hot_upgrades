@@ -80,4 +80,19 @@ defmodule CredoHotUpgrades.Check.CacheWithoutCodeChangeTest do
 
     assert [] = issues(CacheWithoutCodeChange, source)
   end
+
+  test "does not crash on a call through __MODULE__.Sub" do
+    source = """
+    defmodule MyApp.Terminal do
+      use GenServer
+
+      def init(attrs) do
+        :ets.insert(:terminals, {:options, __MODULE__.Options.build(attrs)})
+        {:ok, __MODULE__.State.new(attrs)}
+      end
+    end
+    """
+
+    assert [":ets.insert"] = triggers(CacheWithoutCodeChange, source)
+  end
 end
