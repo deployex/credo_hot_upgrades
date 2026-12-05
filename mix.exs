@@ -11,6 +11,7 @@ defmodule CredoHotUpgrades.MixProject do
       elixir: "~> 1.14",
       start_permanent: Mix.env() == :prod,
       elixirc_paths: elixirc_paths(Mix.env()),
+      aliases: aliases(),
       deps: deps(),
       description: description(),
       package: package(),
@@ -28,6 +29,17 @@ defmodule CredoHotUpgrades.MixProject do
 
   defp elixirc_paths(:test), do: ["lib", "test/support"]
   defp elixirc_paths(_), do: ["lib"]
+
+  defp aliases do
+    [
+      release: [
+        "cmd git tag v#{@version} -f",
+        "cmd git push",
+        "cmd git push --tags",
+        "hex.publish --yes"
+      ]
+    ]
+  end
 
   defp deps do
     [

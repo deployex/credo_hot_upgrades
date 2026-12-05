@@ -90,6 +90,16 @@ Those are Jellyfish's and relup-guard's job, not this one's, see [What this is n
 
 A closure stored through several indirections (a variable built in one function, passed through two more, then stored in a fourth) may not be caught, each rule matches the shapes in its own examples, not every path a value could travel to reach the same sink.
 
+## Releasing
+
+Bump `@version` in `mix.exs` in its own PR, merge it to `main`, then from `main`:
+
+```
+mix release
+```
+
+Tags the commit, pushes it and the tag, and publishes to Hex.
+
 ## License
 
 [MIT](LICENSE).
