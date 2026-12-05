@@ -7,7 +7,7 @@ Every rule here catches one of those patterns in source, before a release is eve
 The mechanism itself (`appup`, `relup`, `release_handler`) and the practices a hot-upgradable project follows are documented in [deployex/beam-hotupgrades](https://github.com/deployex/beam-hotupgrades).
 This package exists to check a codebase against that guide automatically, in CI and in an editor, rather than by reading it every time.
 
-> **Status: early.** The checks are pattern-based, like the rest of Credo, not a full data-flow analysis.
+> **What a clean run means.** The checks are pattern-based, like the rest of Credo, not a full data-flow analysis.
 > They catch what they are looking for and nothing else, read a rule's explanation for what that is before trusting a clean run.
 
 ## What this is not
@@ -60,6 +60,20 @@ Silence a single line you know is fine the same way:
 ```elixir
 # credo:disable-for-next-line CredoHotUpgrades.Check.ClosureInState
 ```
+
+### Supported versions
+
+CredoHotUpgrades follows the same support policy as [DeployEx](https://github.com/deployex/deployex) and [Jellyfish](https://github.com/deployex/jellyfish): the last two major Erlang/OTP releases.
+The `elixir: "~> 1.19"` requirement in `mix.exs` tracks the lowest Elixir version that still runs on the older of those two OTP releases.
+CI runs both ends of that range on every pull request, see `.github/workflows/ci.yml`.
+
+| | Policy | Currently |
+|---|---|---|
+| Erlang/OTP | last 2 major releases | 28, 29 |
+| Elixir | lowest version supporting the older OTP release above | `~> 1.19` |
+| Credo | the version the checks are written against | `~> 1.7` |
+
+As these move forward the floors move with them, and a dropped OTP release is a breaking change for this package too.
 
 ### Umbrella projects
 
