@@ -221,4 +221,23 @@ defmodule CredoHotUpgrades.Check.ClosureInStateTest do
 
     assert ["on_done:"] = triggers(ClosureInState, source)
   end
+
+  test "does not flag a closure in a map built mid-body for local use" do
+    source = """
+    defmodule MyApp.Watchdog do
+      use GenServer
+
+      def handle_info(:check, s) do
+        resource = %{owner: :app, restart: fn percent -> restart(percent) end}
+        check_level(resource)
+        {:noreply, s}
+      end
+
+      defp check_level(_resource), do: :ok
+      defp restart(_percent), do: :ok
+    end
+    """
+
+    assert [] = issues(ClosureInState, source)
+  end
 end

@@ -116,18 +116,37 @@ defmodule CredoHotUpgrades.Check.ClosureInState do
     end
   end
 
+  # Only the state in the tuple the clause actually returns, never a map or a
+  # tuple built mid-body for local use: `resource = %{restart: fn p -> ... end}`
+  # passed straight to another function never outlives the call that built it,
+  # the same as a closure used on the spot anywhere else.
   defp collect_state_closures(node, acc, issue_meta) do
-    acc =
-      if node |> returned_state() |> sequence_holds_closure?() do
-        [issue_for(issue_meta, node, "state") | acc]
-      else
-        acc
-      end
+    case returned_state(node) do
+      nil ->
+        {node, acc}
 
-    case map_pairs(node) do
-      nil -> {node, acc}
-      pairs -> {node, closure_issues(pairs, node, issue_meta) ++ acc}
+      state ->
+        acc =
+          if sequence_holds_closure?(state),
+            do: [issue_for(issue_meta, node, "state") | acc],
+            else: acc
+
+        {node, map_closures_in_state(state, issue_meta) ++ acc}
     end
+  end
+
+  # A map anywhere inside the state, however deep (nested in a tuple or a list
+  # that is the state), never a map that lives outside the state subtree.
+  defp map_closures_in_state(state, issue_meta) do
+    {_, found} =
+      Macro.prewalk(state, [], fn sub_node, acc ->
+        case map_pairs(sub_node) do
+          nil -> {sub_node, acc}
+          pairs -> {sub_node, closure_issues(pairs, sub_node, issue_meta) ++ acc}
+        end
+      end)
+
+    found
   end
 
   # The state in what a callback returns: {:ok, state}, {:noreply, state, timeout},
