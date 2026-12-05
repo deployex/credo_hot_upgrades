@@ -15,7 +15,8 @@
         {CredoHotUpgrades.Check.ApplicationStartSideEffects, []},
         {CredoHotUpgrades.Check.NoNif, []},
         {CredoHotUpgrades.Check.SupervisorInitSideEffects, []},
-        {CredoHotUpgrades.Check.LiveViewClosure, []}
+        {CredoHotUpgrades.Check.LiveViewClosure, []},
+        {CredoHotUpgrades.Check.CacheWithoutCodeChange, []}
       ]
     }
   ]

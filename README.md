@@ -77,10 +77,11 @@ Where a check's finding was checked against OTP source or a live node rather tha
 | `CHU0007` | `LocalReceiveLoop` | a hand-written loop that calls itself by its bare name inside a `receive`, and never leaves the code version it started on |
 | `CHU0008` | `LocalAcceptLoop` | the same problem, for a loop built around `:gen_tcp.accept`/`:ssl.transport_accept`/`:socket.accept` instead of `receive` |
 | `CHU0009` | `ProcessDictionaryState` | `Process.put/2` in a `GenServer` callback, data `code_change/3` can never see or migrate |
-| `CHU0010` | `ApplicationStartSideEffects` | a side effect in `Application.start/2` that a hot upgrade will never re-run |
+| `CHU0010` | `ApplicationStartSideEffects` | a side effect in `Application.start/2` that a hot upgrade will never re-run, among them any call whose result is not used |
 | `CHU0011` | `NoNif` | a module that loads a NIF, whose native code a hot upgrade cannot replace in place |
 | `CHU0012` | `SupervisorInitSideEffects` | a side effect in a supervisor's `init/1`, which a hot upgrade of that supervisor runs a second time |
 | `CHU0013` | `LiveViewClosure` | a closure kept in a LiveView socket by `attach_hook`, `assign`, or the `dom_id:` of a stream, which crashes the open page after its module is replaced |
+| `CHU0014` | `CacheWithoutCodeChange` | a `GenServer` that fills a `:persistent_term` or an ETS table and defines no `code_change/3`, so the cache keeps the shape the old code wrote |
 
 `CHU0001`, `CHU0004`, `CHU0006`, `CHU0009` and `CHU0012` were each checked against OTP 29 source and a live BEAM node before being written: a module attribute really does freeze its build-time value, `:logger` really does remove a filter that raises the same way Telemetry detaches a failing handler, `@on_load` really does run again on a reload, `code_change/3` really does see only the state a callback returns and never the process dictionary, and `supervisor:code_change/3` really does call `Module:init(Args)` again.
 
