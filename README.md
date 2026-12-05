@@ -7,7 +7,7 @@ Every rule here catches one of those patterns in source, before a release is eve
 The mechanism itself (`appup`, `relup`, `release_handler`) and the practices a hot-upgradable project follows are documented in [deployex/beam-hotupgrades](https://github.com/deployex/beam-hotupgrades).
 This package exists to check a codebase against that guide automatically, in CI and in an editor, rather than by reading it every time.
 
-> **Status: early.** The checks are pattern-based, like the rest of Credo, not a full data-flow analysis.
+> **What a clean run means.** The checks are pattern-based, like the rest of Credo, not a full data-flow analysis.
 > They catch what they are looking for and nothing else, read a rule's explanation for what that is before trusting a clean run.
 
 ## What this is not

@@ -1,6 +1,6 @@
 # CHANGELOG (v1.0.X)
 
-## 1.0.0 🚀 ()
+## 1.0.0 🚀 (2026-12-05)
 
 ### ⚠️ Backwards incompatible changes for 0.1.0
  * [[`PR-4`](https://github.com/deployex/credo_hot_upgrades/pull/4)] Test files are no longer checked by default. A test attaches a handler with an anonymous function or sends one in a message as a matter of course, and is never hot upgraded. Give a check its own `files:` in `.credo.exs` to look at them again.
