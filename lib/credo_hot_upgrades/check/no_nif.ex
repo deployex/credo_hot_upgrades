@@ -29,11 +29,17 @@ defmodule CredoHotUpgrades.Check.NoNif do
     Credo.Code.prewalk(source_file, &traverse(&1, &2, issue_meta))
   end
 
+  # `use Rustler` and `use Zig` define the function that loads the library
+  defp traverse({:use, _, [{:__aliases__, _, [library]} | _]} = ast, issues, issue_meta)
+       when library in [:Rustler, :Zig] do
+    {ast, [issue_for(issue_meta, ast, "use #{library}") | issues]}
+  end
+
   defp traverse(ast, issues, issue_meta) do
     case AST.remote_call_mfa(ast) do
       {module, :load_nif, 2} ->
         if AST.module_name(module) in [":erlang", "erlang"] do
-          {ast, [issue_for(issue_meta, ast) | issues]}
+          {ast, [issue_for(issue_meta, ast, "load_nif") | issues]}
         else
           {ast, issues}
         end
@@ -43,14 +49,14 @@ defmodule CredoHotUpgrades.Check.NoNif do
     end
   end
 
-  defp issue_for(issue_meta, ast) do
+  defp issue_for(issue_meta, ast, trigger) do
     format_issue(issue_meta,
       message:
         "Loading a NIF here. A hot upgrade that changes this module or its shared " <>
           "object fails and restarts the node, unless the library defines the upgrade " <>
           "callback. Deploy such a release in full. See " <>
           "https://github.com/deployex/beam-hotupgrades#good-practices-for-a-project-that-can-be-hot-upgraded",
-      trigger: "load_nif",
+      trigger: trigger,
       line_no: AST.line(ast)
     )
   end

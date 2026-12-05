@@ -7,6 +7,8 @@ defmodule CredoHotUpgrades.AST do
   checks do.
   """
 
+  @kernel_functions Kernel.__info__(:functions)
+
   @doc """
   True for an anonymous function (`fn ... end`) or a capture of a *local*
   function (`&foo/1`, `&(&1 + 1)`).
@@ -15,13 +17,22 @@ defmodule CredoHotUpgrades.AST do
   an alias (`&Module.foo/1`), `__MODULE__` (`&__MODULE__.foo/1`), an atom
   (`&:erlang.send/2`) or a variable (`&module.foo/1`). All of them resolve
   through the module by name when called, and survive a hot upgrade of the
-  module that merely captured them.
+  module that merely captured them. So does a capture of a function of
+  `Kernel`, `&length/1`, which is `&:erlang.length/1` once compiled.
   """
   def closure?({:fn, _, _}), do: true
 
   def closure?({:&, _, [{:/, _, [{{:., _, [_module, fun]}, _, []}, arity]}]})
       when is_atom(fun) and is_integer(arity) do
     false
+  end
+
+  # `&length/1` is `&:erlang.length/1`: a function of Kernel is imported, and a capture
+  # of an imported function is a remote one. Its macros, `&is_nil/1` or `&to_string/1`,
+  # are not in this list, and a capture of a macro is an anonymous function.
+  def closure?({:&, _, [{:/, _, [{fun, _, context}, arity]}]})
+      when is_atom(fun) and is_atom(context) and is_integer(arity) do
+    {fun, arity} not in @kernel_functions
   end
 
   def closure?({:&, _, [{:/, _, [{_fun, _, _}, _arity]}]}), do: true

@@ -26,4 +26,20 @@ defmodule CredoHotUpgrades.Check.NoNifTest do
 
     assert [] = issues(NoNif, source)
   end
+
+  test "flags a module that loads its NIF through Rustler or Zig" do
+    source = """
+    defmodule MyApp.Native do
+      use Rustler, otp_app: :my_app, crate: "native"
+
+      def add(_a, _b), do: :erlang.nif_error(:nif_not_loaded)
+    end
+
+    defmodule MyApp.Fast do
+      use Zig, otp_app: :my_app
+    end
+    """
+
+    assert ["use Rustler", "use Zig"] = NoNif |> triggers(source) |> Enum.sort()
+  end
 end

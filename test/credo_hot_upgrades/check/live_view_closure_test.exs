@@ -155,4 +155,38 @@ defmodule CredoHotUpgrades.Check.LiveViewClosureTest do
 
     assert [] = issues(LiveViewClosure, source)
   end
+
+  test "does not flag assign on the assigns of a function component, or on a conn" do
+    source = """
+    defmodule MyAppWeb.Components do
+      def table(assigns) do
+        assigns = assign(assigns, :row_id, fn row -> row.id end)
+        assigns |> assign(:formatter, &format/1) |> assign(on_click: &click/1)
+      end
+
+      def index(conn, _params) do
+        conn |> put_status(200) |> assign(:check, fn -> :ok end)
+      end
+
+      defp format(value), do: value
+      defp click(value), do: value
+    end
+    """
+
+    assert [] = issues(LiveViewClosure, source)
+  end
+
+  test "still flags assign on a socket that is piped through other calls" do
+    source = """
+    defmodule MyAppWeb.PageLive do
+      def mount(_params, _session, socket) do
+        {:ok, socket |> assign(:title, "Page") |> assign(:formatter, &format/1)}
+      end
+
+      defp format(value), do: value
+    end
+    """
+
+    assert ["assign"] = triggers(LiveViewClosure, source)
+  end
 end

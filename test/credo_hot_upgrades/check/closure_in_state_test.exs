@@ -173,4 +173,40 @@ defmodule CredoHotUpgrades.Check.ClosureInStateTest do
 
     assert ["on_done:"] = triggers(ClosureInState, source)
   end
+
+  test "flags a function in a state that is a tuple or a list" do
+    source = """
+    defmodule MyApp.Worker do
+      use GenServer
+
+      def init(_opts), do: {:ok, {fn value -> value end, 0}}
+
+      def handle_call(:next, _from, {_callback, count}) do
+        {:reply, count, [&advance/1, count + 1]}
+      end
+
+      def handle_info(:tick, state), do: {:noreply, {:ticking, {&advance/1, state}}, 1_000}
+
+      defp advance(count), do: count + 1
+    end
+    """
+
+    assert ["state", "state", "state"] = triggers(ClosureInState, source)
+  end
+
+  test "does not flag a tuple that is not the state, and names the key of a map inside one" do
+    source = """
+    defmodule MyApp.Worker do
+      use GenServer
+
+      def init(_opts), do: {:ok, {%{on_done: fn -> :ok end}, 0}}
+
+      def handle_call(:run, _from, state) do
+        {:reply, {:ok, Enum.map(state, &to_string/1)}, state}
+      end
+    end
+    """
+
+    assert ["on_done:"] = triggers(ClosureInState, source)
+  end
 end
