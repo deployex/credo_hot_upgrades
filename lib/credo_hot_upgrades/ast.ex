@@ -71,8 +71,20 @@ defmodule CredoHotUpgrades.AST do
 
   def remote_call_mfa(_), do: nil
 
-  @doc "Turns a module reference AST (`{:__aliases__, _, [:Foo, :Bar]}` or an atom) into a dotted name."
-  def module_name({:__aliases__, _, parts}), do: Enum.join(parts, ".")
+  @doc """
+  Turns a module reference AST (`{:__aliases__, _, [:Foo, :Bar]}` or an atom)
+  into a dotted name, or `nil` when it does not statically name one.
+
+  `__MODULE__.Foo` is a valid alias at compile time, but its AST is an
+  `:__aliases__` whose first part is the `__MODULE__` node itself rather
+  than an atom. Which module that resolves to is only known once the
+  module compiles, so it can never match one of the known modules a check
+  looks for, and the only correct answer here is `nil`, not a crash.
+  """
+  def module_name({:__aliases__, _, parts}) do
+    if Enum.all?(parts, &is_atom/1), do: Enum.join(parts, "."), else: nil
+  end
+
   def module_name(atom) when is_atom(atom), do: Atom.to_string(atom)
   def module_name(_), do: nil
 

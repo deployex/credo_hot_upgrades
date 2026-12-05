@@ -142,6 +142,18 @@ defmodule CredoHotUpgrades.Check.ClosureInStateTest do
     assert [] = issues(ClosureInState, source)
   end
 
+  test "does not crash on a remote call through __MODULE__.Sub" do
+    source = """
+    defmodule MyApp.Worker do
+      use GenServer
+
+      def init(_opts), do: {:ok, %{sup: __MODULE__.Supervisor.new(self())}}
+    end
+    """
+
+    assert [] = issues(ClosureInState, source)
+  end
+
   test "flags a function kept inside nested data" do
     source = """
     defmodule MyApp.Cache do
