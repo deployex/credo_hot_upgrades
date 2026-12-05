@@ -8,7 +8,7 @@ defmodule CredoHotUpgrades.MixProject do
     [
       app: :credo_hot_upgrades,
       version: @version,
-      elixir: "~> 1.14",
+      elixir: "~> 1.19",
       start_permanent: Mix.env() == :prod,
       elixirc_paths: elixirc_paths(Mix.env()),
       aliases: aliases(),

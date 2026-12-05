@@ -3,6 +3,7 @@
 ## 1.0.0 🚀 (2026-12-05)
 
 ### ⚠️ Backwards incompatible changes for 0.1.0
+ * [[`PR-9`](https://github.com/deployex/credo_hot_upgrades/pull/9)] Elixir 1.19 or later is required, where 0.1.0 allowed 1.14. The package now follows the support policy of DeployEx and Jellyfish, the last two major Erlang/OTP releases, 28 and 29, and CI runs on both.
  * [[`PR-4`](https://github.com/deployex/credo_hot_upgrades/pull/4)] Test files are no longer checked by default. A test attaches a handler with an anonymous function or sends one in a message as a matter of course, and is never hot upgraded. Give a check its own `files:` in `.credo.exs` to look at them again.
  * [[`PR-3`](https://github.com/deployex/credo_hot_upgrades/pull/3)] `ApplicationStartSideEffects` also reports any call in `Application.start/2` whose result is not used, so a project can get new warnings. Name the modules to leave alone with the `allowed` parameter.
  * [[`PR-4`](https://github.com/deployex/credo_hot_upgrades/pull/4)] The text of every message changed, each one now ends with the fix. The triggers and the check names did not change.

@@ -17,8 +17,8 @@ jobs:
     strategy:
       matrix:
         include: &elixir_otp_versions
-          - otp: 26
-            elixir: 1.18.3
+          - otp: 28
+            elixir: 1.19.7
           - otp: 29
             elixir: 1.20.5
     steps:
