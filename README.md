@@ -92,9 +92,13 @@ A closure stored through several indirections (a variable built in one function,
 
 ## Releasing
 
-Bump `@version` in `mix.exs` in its own PR first, merge it to `main`, then run the "Release" workflow from the Actions tab with that same version.
-It checks the version it was given against `mix.exs`, runs the test suite and Credo, tags the release, and publishes to Hex.
-Nothing here edits `mix.exs` for you, the committed version is always the source of truth.
+Bump `@version` in `mix.exs` in its own PR, merge it to `main`, then from `main`:
+
+```
+git tag vX.Y.Z
+git push origin vX.Y.Z
+mix hex.publish
+```
 
 ## License
 
