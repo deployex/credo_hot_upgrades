@@ -11,6 +11,11 @@
  * [[`PR-2`](https://github.com/deployex/credo_hot_upgrades/pull/2)] A capture through a module is no longer reported as a local function: `&__MODULE__.name/arity`, `&:erlang.name/arity` and `&module.name/arity`. Only a capture through an alias was recognised.
  * [[`PR-4`](https://github.com/deployex/credo_hot_upgrades/pull/4)] `ClosureInState` no longer reports a function that a call uses while the value is built, as in `:persistent_term.put(key, Enum.map(rows, &normalize/1))`. It reports a function kept inside a tuple, a list, a map or a struct.
  * [[`PR-4`](https://github.com/deployex/credo_hot_upgrades/pull/4)] A function with a `rescue`, `catch` or `after` block is now looked at. It was skipped by `ApplicationStartSideEffects`, `SupervisorInitSideEffects`, `ProcessDictionaryState`, `ClosureInState`, `LocalReceiveLoop` and `LocalAcceptLoop`.
+ * [[`PR-6`](https://github.com/deployex/credo_hot_upgrades/pull/6)] `LiveViewClosure` no longer reports `assign` on the assigns of a function component or on a `conn`, which last for one render and one request.
+ * [[`PR-6`](https://github.com/deployex/credo_hot_upgrades/pull/6)] A capture of a function of `Kernel`, `&length/1`, is no longer reported as a local function: it is `&:erlang.length/1` once compiled.
+ * [[`PR-6`](https://github.com/deployex/credo_hot_upgrades/pull/6)] `NoNif` reports a module that loads its NIF with `use Rustler` or `use Zig`.
+ * [[`PR-6`](https://github.com/deployex/credo_hot_upgrades/pull/6)] `LocalReceiveLoop` reports a loop on a timer, which recurses from the `after` clause of its `receive`.
+ * [[`PR-6`](https://github.com/deployex/credo_hot_upgrades/pull/6)] `ClosureInState` reports a function in a `GenServer` state that is a tuple or a list.
 
 ### Enhancements
  * [[`PR-2`](https://github.com/deployex/credo_hot_upgrades/pull/2)] New check `CHU0013` `LiveViewClosure`: a closure kept in a LiveView socket by `attach_hook`, `assign`, or the `dom_id:` of a stream.
