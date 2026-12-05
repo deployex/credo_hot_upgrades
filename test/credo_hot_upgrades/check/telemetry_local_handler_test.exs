@@ -42,4 +42,32 @@ defmodule CredoHotUpgrades.Check.TelemetryLocalHandlerTest do
 
     assert [] = issues(TelemetryLocalHandler, source)
   end
+
+  test "does not flag a capture through __MODULE__, an Erlang module or a variable" do
+    source = """
+    defmodule MyApp.Telemetry do
+      def setup(module) do
+        :telemetry.attach("one", [:my, :event], &__MODULE__.handle_event/4, nil)
+        :telemetry.attach("two", [:my, :event], &:my_handler.handle_event/4, nil)
+        :telemetry.attach("three", [:my, :event], &module.handle_event/4, nil)
+      end
+
+      def handle_event(_, _, _, _), do: :ok
+    end
+    """
+
+    assert [] = issues(TelemetryLocalHandler, source)
+  end
+
+  test "flags a capture that only wraps a call to another module" do
+    source = """
+    defmodule MyApp.Telemetry do
+      def setup do
+        :telemetry.attach("my-handler", [:my, :event], &MyApp.Handler.handle(&1, &2, &3, &4), nil)
+      end
+    end
+    """
+
+    assert ["telemetry.attach"] = triggers(TelemetryLocalHandler, source)
+  end
 end

@@ -80,6 +80,7 @@ Where a check's finding was checked against OTP source or a live node rather tha
 | `CHU0010` | `ApplicationStartSideEffects` | a side effect in `Application.start/2` that a hot upgrade will never re-run |
 | `CHU0011` | `NoNif` | a module that loads a NIF, whose native code a hot upgrade cannot replace in place |
 | `CHU0012` | `SupervisorInitSideEffects` | a side effect in a supervisor's `init/1`, which a hot upgrade of that supervisor runs a second time |
+| `CHU0013` | `LiveViewClosure` | a closure kept in a LiveView socket by `attach_hook`, `assign`, or the `dom_id:` of a stream, which crashes the open page after its module is replaced |
 
 `CHU0001`, `CHU0004`, `CHU0006`, `CHU0009` and `CHU0012` were each checked against OTP 29 source and a live BEAM node before being written: a module attribute really does freeze its build-time value, `:logger` really does remove a filter that raises the same way Telemetry detaches a failing handler, `@on_load` really does run again on a reload, `code_change/3` really does see only the state a callback returns and never the process dictionary, and `supervisor:code_change/3` really does call `Module:init(Args)` again.
 
@@ -87,6 +88,8 @@ Where a check's finding was checked against OTP source or a live node rather tha
 
 Anything that needs two versions to compare: a struct that gained a field with no matching `code_change/3`, a child added to or removed from a supervisor, a consolidated protocol a release adds.
 Those are Jellyfish's and relup-guard's job, not this one's, see [What this is not](#what-this-is-not).
+
+A function passed as an attribute inside a `~H` template, `<.table sort={&sort/2}>`, is not seen: the template is a string to Credo, not code.
 
 A closure stored through several indirections (a variable built in one function, passed through two more, then stored in a fourth) may not be caught, each rule matches the shapes in its own examples, not every path a value could travel to reach the same sink.
 
