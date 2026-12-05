@@ -1,0 +1,55 @@
+defmodule CredoHotUpgrades.Check.NoNif do
+  use Credo.Check,
+    id: "CHU0011",
+    base_priority: :high,
+    category: :warning,
+    explanations: [
+      check: """
+      A module that calls `:erlang.load_nif/2` brings native code into the VM
+      outside the normal code path. Replacing it in a running node has rules of
+      its own: a new version of the module loads the shared object again, and
+      that load fails with `on_load_failure` unless the library implements the
+      `upgrade` callback, which few do. Inside a release upgrade that failure
+      comes after the point of no return, the node restarts on the old release
+      with everything its processes held gone.
+
+      This check flags every module that loads a NIF, as a reminder to compare
+      the module and the shared object between the two releases before deciding
+      whether this one can be hot-upgraded at all. See "Do not hot-upgrade
+      native code that changed" in
+      [beam-hotupgrades](https://github.com/deployex/beam-hotupgrades).
+      """
+    ]
+
+  alias CredoHotUpgrades.AST
+
+  @impl true
+  def run(%SourceFile{} = source_file, params) do
+    issue_meta = IssueMeta.for(source_file, params)
+    Credo.Code.prewalk(source_file, &traverse(&1, &2, issue_meta))
+  end
+
+  defp traverse(ast, issues, issue_meta) do
+    case AST.remote_call_mfa(ast) do
+      {module, :load_nif, 2} ->
+        if AST.module_name(module) in [":erlang", "erlang"] do
+          {ast, [issue_for(issue_meta, ast) | issues]}
+        else
+          {ast, issues}
+        end
+
+      _ ->
+        {ast, issues}
+    end
+  end
+
+  defp issue_for(issue_meta, ast) do
+    format_issue(issue_meta,
+      message:
+        "Loading a NIF here. A hot upgrade that changes this library's native code " <>
+          "cannot be applied in place, see the native code rule in beam-hotupgrades.",
+      trigger: "load_nif",
+      line_no: AST.line(ast)
+    )
+  end
+end

@@ -1,0 +1,127 @@
+defmodule CredoHotUpgrades.Check.ClosureInStateTest do
+  use CredoHotUpgrades.CheckCase
+
+  alias CredoHotUpgrades.Check.ClosureInState
+
+  test "flags a closure kept in the state init/1 returns" do
+    source = """
+    defmodule MyApp.Worker do
+      use GenServer
+
+      def init(_opts), do: {:ok, %{on_done: fn r -> notify(r) end}}
+
+      defp notify(_r), do: :ok
+    end
+    """
+
+    assert ["on_done:"] = triggers(ClosureInState, source)
+  end
+
+  test "flags a local capture kept in the state handle_cast/2 returns" do
+    source = """
+    defmodule MyApp.Worker do
+      use GenServer
+
+      def init(_opts), do: {:ok, %{}}
+
+      def handle_cast({:watch, _f}, s) do
+        {:noreply, %{s | cb: &helper/1}}
+      end
+
+      defp helper(x), do: x
+    end
+    """
+
+    assert ["cb:"] = triggers(ClosureInState, source)
+  end
+
+  test "flags a closure kept in :ets.insert" do
+    source = """
+    defmodule MyApp.Jobs do
+      def schedule(id) do
+        :ets.insert(:jobs, {id, fn -> run() end})
+      end
+
+      defp run, do: :ok
+    end
+    """
+
+    assert ["ets.insert"] = triggers(ClosureInState, source)
+  end
+
+  test "flags a closure kept in Process.put" do
+    source = """
+    defmodule MyApp.Plain do
+      def remember(f) do
+        Process.put(:cb, fn -> f.() end)
+      end
+    end
+    """
+
+    assert ["Process.put"] = triggers(ClosureInState, source)
+  end
+
+  test "flags a closure sent in a message" do
+    source = """
+    defmodule MyApp.Plain do
+      def schedule(pid) do
+        send(pid, {:finished, fn -> cleanup() end})
+      end
+
+      defp cleanup, do: :ok
+    end
+    """
+
+    assert ["send"] = triggers(ClosureInState, source)
+  end
+
+  test "flags a local capture passed to GenServer.cast/2" do
+    source = """
+    defmodule MyApp.Plain do
+      def notify(pid) do
+        GenServer.cast(pid, {:callback, &helper/0})
+      end
+
+      defp helper, do: :ok
+    end
+    """
+
+    assert ["GenServer.cast"] = triggers(ClosureInState, source)
+  end
+
+  test "does not flag a closure used on the spot" do
+    source = """
+    defmodule MyApp.Worker do
+      def totals(entries) do
+        Enum.filter(entries, fn entry -> entry.status == :running end)
+      end
+    end
+    """
+
+    assert [] = issues(ClosureInState, source)
+  end
+
+  test "does not flag an external capture kept in state" do
+    source = """
+    defmodule MyApp.Worker do
+      use GenServer
+
+      def init(_opts), do: {:ok, %{on_done: &MyApp.Notifier.notify/1}}
+    end
+    """
+
+    assert [] = issues(ClosureInState, source)
+  end
+
+  test "does not flag an MFA tuple kept in state" do
+    source = """
+    defmodule MyApp.Worker do
+      use GenServer
+
+      def init(_opts), do: {:ok, %{on_done: {MyApp.Notifier, :notify}}}
+    end
+    """
+
+    assert [] = issues(ClosureInState, source)
+  end
+end

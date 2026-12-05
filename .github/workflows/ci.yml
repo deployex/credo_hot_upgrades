@@ -1,0 +1,86 @@
+name: CredoHotUpgrades CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+env:
+  MIX_ENV: test
+  SHELL: /usr/bin/bash
+
+jobs:
+  test:
+    name: Test (OTP ${{ matrix.otp }} / Elixir ${{ matrix.elixir }})
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        include: &elixir_otp_versions
+          - otp: 26
+            elixir: 1.18.3
+          - otp: 29
+            elixir: 1.20.5
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup BEAM
+        uses: erlef/setup-beam@v1
+        with:
+          otp-version: ${{ matrix.otp }}
+          elixir-version: ${{ matrix.elixir }}
+
+      - name: Cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            _build
+            deps
+          key: |
+            credo_hot_upgrades-${{ matrix.otp }}-${{ matrix.elixir }}-${{ hashFiles('mix.lock') }}
+          restore-keys: |
+            credo_hot_upgrades-${{ matrix.otp }}-${{ matrix.elixir }}-
+
+      - name: Install Elixir dependencies
+        run: mix do deps.get + compile --warnings-as-errors
+
+      - name: Run tests
+        run: mix test
+
+  analysis:
+    name: Static Analysis (OTP ${{ matrix.otp }} / Elixir ${{ matrix.elixir }})
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        include: *elixir_otp_versions
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup BEAM
+        uses: erlef/setup-beam@v1
+        with:
+          otp-version: ${{ matrix.otp }}
+          elixir-version: ${{ matrix.elixir }}
+
+      - name: Cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            _build
+            deps
+          key: |
+            credo_hot_upgrades-${{ matrix.otp }}-${{ matrix.elixir }}-${{ hashFiles('mix.lock') }}
+          restore-keys: |
+            credo_hot_upgrades-${{ matrix.otp }}-${{ matrix.elixir }}-
+
+      - name: Install Elixir dependencies
+        run: mix do deps.get + compile --warnings-as-errors
+
+      - name: Run mix deps.unlock
+        run: mix deps.unlock --check-unused
+
+      - name: Credo
+        run: mix credo --strict
+
+      - name: Formatted
+        run: mix format --check-formatted

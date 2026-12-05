@@ -1,0 +1,59 @@
+defmodule CredoHotUpgrades.MixProject do
+  use Mix.Project
+
+  @version "0.1.0"
+  @source_url "https://github.com/deployex/credo_hot_upgrades"
+
+  def project do
+    [
+      app: :credo_hot_upgrades,
+      version: @version,
+      elixir: "~> 1.14",
+      start_permanent: Mix.env() == :prod,
+      elixirc_paths: elixirc_paths(Mix.env()),
+      deps: deps(),
+      description: description(),
+      package: package(),
+      name: "CredoHotUpgrades",
+      source_url: @source_url,
+      docs: docs()
+    ]
+  end
+
+  def application do
+    [
+      extra_applications: [:logger]
+    ]
+  end
+
+  defp elixirc_paths(:test), do: ["lib", "test/support"]
+  defp elixirc_paths(_), do: ["lib"]
+
+  defp deps do
+    [
+      {:credo, "~> 1.7"},
+      {:ex_doc, "~> 0.31", only: :dev, runtime: false}
+    ]
+  end
+
+  defp description do
+    "Credo rules that catch Elixir code that cannot survive a BEAM hot code upgrade: " <>
+      "closures that outlive the module that built them, processes that never re-enter " <>
+      "their loop through the module, side effects that run a second time, and the rest " <>
+      "of the patterns documented in deployex/beam-hotupgrades."
+  end
+
+  defp package do
+    [
+      licenses: ["MIT"],
+      links: %{"GitHub" => @source_url}
+    ]
+  end
+
+  defp docs do
+    [
+      main: "readme",
+      extras: ["README.md", "LICENSE"]
+    ]
+  end
+end
