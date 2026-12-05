@@ -25,7 +25,7 @@ Run `relup-guard-elixir` after, because it costs a real release build and boot, 
 ```elixir
 # mix.exs
 {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
-{:credo_hot_upgrades, "~> 0.1", only: [:dev, :test], runtime: false}
+{:credo_hot_upgrades, "~> 1.0", only: [:dev, :test], runtime: false}
 ```
 
 Add the plugin to your `.credo.exs` (creating one if you have none):
@@ -66,24 +66,38 @@ Each one is a real, verified failure mode, not a guess.
 The order follows where each pattern appears in [deployex/beam-hotupgrades](https://github.com/deployex/beam-hotupgrades), so the two can be read side by side.
 Where a check's finding was checked against OTP source or a live node rather than assumed, that is noted.
 
-| id | check | catches |
-|---|---|---|
-| `CHU0001` | `CompileTimeEnv` | a module attribute that reads `Application.get_env`/`System.get_env` at compile time, baking in the build machine's value |
-| `CHU0002` | `ClosureInState` | a closure kept in the state a `GenServer` callback returns, in `:ets`, `:persistent_term`, `Process.put`, or a message |
-| `CHU0003` | `TelemetryLocalHandler` | `:telemetry.attach`/`attach_many` given a local or anonymous handler, which fails after the module is replaced |
-| `CHU0004` | `LoggerLocalFilter` | `:logger.add_primary_filter`/`add_handler_filter` given a local or anonymous filter, removed silently on the same failure |
-| `CHU0005` | `ClosureInOptions` | a closure kept in a child spec or a library's own options (`configure:`, `tag_values:`, and the rest) |
-| `CHU0006` | `OnLoad` | `@on_load`, which runs again on every hot upgrade that loads the module, not only at boot |
-| `CHU0007` | `LocalReceiveLoop` | a hand-written loop that calls itself by its bare name inside a `receive`, and never leaves the code version it started on |
-| `CHU0008` | `LocalAcceptLoop` | the same problem, for a loop built around `:gen_tcp.accept`/`:ssl.transport_accept`/`:socket.accept` instead of `receive` |
-| `CHU0009` | `ProcessDictionaryState` | `Process.put/2` in a `GenServer` callback, data `code_change/3` can never see or migrate |
-| `CHU0010` | `ApplicationStartSideEffects` | a side effect in `Application.start/2` that a hot upgrade will never re-run, among them any call whose result is not used |
-| `CHU0011` | `NoNif` | a module that loads a NIF, whose native code a hot upgrade cannot replace in place |
-| `CHU0012` | `SupervisorInitSideEffects` | a side effect in a supervisor's `init/1`, which a hot upgrade of that supervisor runs a second time |
-| `CHU0013` | `LiveViewClosure` | a closure kept in a LiveView socket by `attach_hook`, `assign`, or the `dom_id:` of a stream, which crashes the open page after its module is replaced |
-| `CHU0014` | `CacheWithoutCodeChange` | a `GenServer` that fills a `:persistent_term` or an ETS table and defines no `code_change/3`, so the cache keeps the shape the old code wrote |
+| id | check | catches | fix |
+|---|---|---|---|
+| `CHU0001` | `CompileTimeEnv` | a module attribute that reads `Application.get_env`/`System.get_env` at compile time, baking in the build machine's value | read the value in a function, where it is used |
+| `CHU0002` | `ClosureInState` | a closure kept in the state a `GenServer` callback returns, in `:ets`, `:persistent_term`, `Process.put`, or a message | keep data or `{module, function, args}`, or `&__MODULE__.name/arity` with the function public |
+| `CHU0003` | `TelemetryLocalHandler` | `:telemetry.attach`/`attach_many` given a local or anonymous handler, which fails after the module is replaced | attach `&__MODULE__.name/4` with the function public |
+| `CHU0004` | `LoggerLocalFilter` | `:logger.add_primary_filter`/`add_handler_filter` given a local or anonymous filter, removed silently on the same failure | pass `{&__MODULE__.name/2, arg}` with the function public |
+| `CHU0005` | `ClosureInOptions` | a closure kept in a child spec or a library's own options (`configure:`, `tag_values:`, and the rest) | pass `&__MODULE__.name/arity` with the function public, or `{module, function, args}` |
+| `CHU0006` | `OnLoad` | `@on_load`, which runs again on every hot upgrade that loads the module, not only at boot | make the function safe to run more than once, or do the work in a supervised process |
+| `CHU0007` | `LocalReceiveLoop` | a hand-written loop that calls itself by its bare name inside a `receive`, and never leaves the code version it started on | call `__MODULE__.name(...)` to recurse |
+| `CHU0008` | `LocalAcceptLoop` | the same problem, for a loop built around `:gen_tcp.accept`/`:ssl.transport_accept`/`:socket.accept` instead of `receive` | call `__MODULE__.name(...)` to recurse |
+| `CHU0009` | `ProcessDictionaryState` | `Process.put/2` in a `GenServer` callback, data `code_change/3` can never see or migrate | keep the value in the state the callback returns |
+| `CHU0010` | `ApplicationStartSideEffects` | a side effect in `Application.start/2` that a hot upgrade will never re-run, among them any call whose result is not used | do the setup in a supervised process, or expose a function an upgrade can call again |
+| `CHU0011` | `NoNif` | a module that loads a NIF, whose native code a hot upgrade cannot replace in place | deploy in full a release that changes the module or its shared object |
+| `CHU0012` | `SupervisorInitSideEffects` | a side effect in a supervisor's `init/1`, which a hot upgrade of that supervisor runs a second time | do it in a child of the supervisor, which is started once |
+| `CHU0013` | `LiveViewClosure` | a closure kept in a LiveView socket by `attach_hook`, `assign`, or the `dom_id:` of a stream, which crashes the open page after its module is replaced | use `&__MODULE__.name/arity` with the function public, or keep data and call the function where it is used |
+| `CHU0014` | `CacheWithoutCodeChange` | a `GenServer` that fills a `:persistent_term` or an ETS table and defines no `code_change/3`, so the cache keeps the shape the old code wrote | define `code_change/3` and rebuild the cache in it |
 
 `CHU0001`, `CHU0004`, `CHU0006`, `CHU0009` and `CHU0012` were each checked against OTP 29 source and a live BEAM node before being written: a module attribute really does freeze its build-time value, `:logger` really does remove a filter that raises the same way Telemetry detaches a failing handler, `@on_load` really does run again on a reload, `code_change/3` really does see only the state a callback returns and never the process dictionary, and `supervisor:code_change/3` really does call `Module:init(Args)` again.
+
+Each warning ends with the fix in that last column, and `mix credo explain <file>:<line>` gives the reasoning behind it.
+
+Test files are left out by default, a test attaches a handler with an anonymous function or sends one in a message as a matter of course, and is never hot upgraded.
+Give a check its own `files:` in `.credo.exs` to change what it looks at:
+
+```elixir
+checks: %{extra: [{CredoHotUpgrades.Check.ClosureInState, files: %{excluded: []}}]}
+```
+
+## For coding agents
+
+[`usage-rules.md`](usage-rules.md) is written for an agent that works on a project using these checks: how to run them alone with output it can parse, the fix for each one, and when a warning may be silenced.
+It ships in the Hex package, at `deps/credo_hot_upgrades/usage-rules.md`.
 
 ## What it does not catch
 

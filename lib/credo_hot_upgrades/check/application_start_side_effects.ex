@@ -71,19 +71,19 @@ defmodule CredoHotUpgrades.Check.ApplicationStartSideEffects do
 
   # Every statement of start/2 but the last, when it is a call whose result is
   # not used: written alone, or matched against a pattern that binds nothing.
-  defp unused_calls_in_clause(
-         {_, _, [_signature, [do: {:__block__, _, statements}]]},
-         issue_meta,
-         allowed
-       ) do
-    statements
-    |> Enum.drop(-1)
-    |> Enum.map(&unused_call/1)
-    |> Enum.reject(&(is_nil(&1) or listed?(&1) or allowed?(&1, allowed)))
-    |> Enum.map(&unused_call_issue(issue_meta, &1))
-  end
+  defp unused_calls_in_clause(clause, issue_meta, allowed) do
+    case AST.clause_blocks(clause) do
+      [{:do, {:__block__, _, statements}} | _] ->
+        statements
+        |> Enum.drop(-1)
+        |> Enum.map(&unused_call/1)
+        |> Enum.reject(&(is_nil(&1) or listed?(&1) or allowed?(&1, allowed)))
+        |> Enum.map(&unused_call_issue(issue_meta, &1))
 
-  defp unused_calls_in_clause(_, _issue_meta, _allowed), do: []
+      _ ->
+        []
+    end
+  end
 
   defp unused_call({:=, _, [pattern, call]}) do
     if binds_nothing?(pattern), do: unused_call(call)
@@ -133,18 +133,23 @@ defmodule CredoHotUpgrades.Check.ApplicationStartSideEffects do
     format_issue(issue_meta,
       message:
         "#{name} is called in Application.start/2 and its result is not used, so it is " <>
-          "there for what it sets up. A hot upgrade does not run start/2 again.",
+          "there for what it sets up. A hot upgrade does not run start/2 again. Do the " <>
+          "setup in a supervised process, or expose a function an upgrade can call again.",
       trigger: name,
       line_no: AST.line(call)
     )
   end
 
-  defp side_effects_in_clause({_, _, [_signature, [do: body]]}, issue_meta) do
-    {_, found} = Macro.prewalk(body, [], &collect_side_effect(&1, &2, issue_meta))
-    found
-  end
+  defp side_effects_in_clause(clause, issue_meta) do
+    case AST.clause_blocks(clause) do
+      nil ->
+        []
 
-  defp side_effects_in_clause(_, _issue_meta), do: []
+      blocks ->
+        {_, found} = Macro.prewalk(blocks, [], &collect_side_effect(&1, &2, issue_meta))
+        found
+    end
+  end
 
   defp collect_side_effect(node, acc, issue_meta) do
     case matched_side_effect(node) do
@@ -167,7 +172,8 @@ defmodule CredoHotUpgrades.Check.ApplicationStartSideEffects do
     format_issue(issue_meta,
       message:
         "#{AST.module_name(module)}.#{fun} called in Application.start/2. A hot upgrade " <>
-          "does not run start/2 again, so this never refreshes without a full deploy.",
+          "does not run start/2 again, so this never refreshes without a full deploy. Do " <>
+          "it in a supervised process, or expose a function an upgrade can call again.",
       trigger: "#{AST.module_name(module)}.#{fun}",
       line_no: AST.line(node)
     )

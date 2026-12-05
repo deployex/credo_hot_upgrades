@@ -124,7 +124,9 @@ defmodule CredoHotUpgrades.Check.LiveViewClosure do
     format_issue(issue_meta,
       message:
         "A local function kept in the socket by #{trigger}. The page holds it for as long " <>
-          "as it is open, and crashes after a hot upgrade replaces this module.",
+          "as it is open, and crashes after a hot upgrade replaces this module. Use " <>
+          "&__MODULE__.name/arity with the function public, or keep data and call the " <>
+          "function where it is used.",
       trigger: trigger,
       line_no: AST.line(ast)
     )

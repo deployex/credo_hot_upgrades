@@ -47,4 +47,22 @@ defmodule CredoHotUpgrades.Check.LocalReceiveLoopTest do
 
     assert [] = issues(LocalReceiveLoop, source)
   end
+
+  test "looks at a loop that has an after block of its own" do
+    source = """
+    defmodule MyApp.Listener do
+      def loop(state) do
+        receive do
+          message -> loop([message | state])
+        end
+      after
+        cleanup()
+      end
+
+      defp cleanup, do: :ok
+    end
+    """
+
+    assert ["loop"] = triggers(LocalReceiveLoop, source)
+  end
 end

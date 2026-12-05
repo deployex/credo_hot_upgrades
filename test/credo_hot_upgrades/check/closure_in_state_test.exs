@@ -124,4 +124,53 @@ defmodule CredoHotUpgrades.Check.ClosureInStateTest do
 
     assert [] = issues(ClosureInState, source)
   end
+
+  test "does not flag a function that a call uses while the value is built" do
+    source = """
+    defmodule MyApp.Cache do
+      def load(rows, pid) do
+        :persistent_term.put(:rows, Enum.map(rows, &normalize/1))
+        :ets.insert(:table, {:names, Enum.filter(rows, fn row -> row.name end)})
+        send(pid, {:done, Enum.count(rows, &valid?/1)})
+      end
+
+      defp normalize(row), do: row
+      defp valid?(_row), do: true
+    end
+    """
+
+    assert [] = issues(ClosureInState, source)
+  end
+
+  test "flags a function kept inside nested data" do
+    source = """
+    defmodule MyApp.Cache do
+      def load do
+        :persistent_term.put(:handlers, [{:created, %{run: &created/1}}])
+        :ets.insert(:table, {:hook, %MyApp.Hook{run: fn -> :ok end}})
+      end
+
+      defp created(_), do: :ok
+    end
+    """
+
+    assert ["ets.insert", "persistent_term.put"] =
+             ClosureInState |> triggers(source) |> Enum.sort()
+  end
+
+  test "looks at a callback that has a rescue block" do
+    source = """
+    defmodule MyApp.Worker do
+      use GenServer
+
+      def init(_opts) do
+        {:ok, %{on_done: fn -> :ok end}}
+      rescue
+        _error -> :ignore
+      end
+    end
+    """
+
+    assert ["on_done:"] = triggers(ClosureInState, source)
+  end
 end

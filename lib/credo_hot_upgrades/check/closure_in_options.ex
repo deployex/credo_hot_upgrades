@@ -72,7 +72,8 @@ defmodule CredoHotUpgrades.Check.ClosureInOptions do
     format_issue(issue_meta,
       message:
         "A local function kept in #{trigger}. It is called again later, by code that " <>
-          "may no longer exist once this module is replaced.",
+          "may no longer exist once this module is replaced. Pass a capture through the " <>
+          "module, &__MODULE__.name/arity with the function public, or {module, function, args}.",
       trigger: trigger,
       line_no: AST.line(ast)
     )

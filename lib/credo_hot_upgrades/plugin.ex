@@ -19,7 +19,9 @@ defmodule CredoHotUpgrades.Plugin do
       checks: %{disabled: [{CredoHotUpgrades.Check.NoNif, []}]}
   """
 
-  @config_file File.read!(Path.join(__DIR__, "../../priv/default.credo.exs"))
+  @config_path Path.join(__DIR__, "../../priv/default.credo.exs")
+  @external_resource @config_path
+  @config_file File.read!(@config_path)
 
   import Credo.Plugin
 

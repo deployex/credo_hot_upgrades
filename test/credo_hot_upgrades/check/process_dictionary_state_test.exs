@@ -59,4 +59,21 @@ defmodule CredoHotUpgrades.Check.ProcessDictionaryStateTest do
 
     assert [] = issues(ProcessDictionaryState, source)
   end
+
+  test "looks at a callback that has a rescue block" do
+    source = """
+    defmodule MyApp.Worker do
+      use GenServer
+
+      def init(_opts) do
+        Process.put(:started_at, System.monotonic_time())
+        {:ok, %{}}
+      rescue
+        _error -> :ignore
+      end
+    end
+    """
+
+    assert ["Process.put"] = triggers(ProcessDictionaryState, source)
+  end
 end

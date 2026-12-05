@@ -40,7 +40,8 @@ defmodule CredoHotUpgrades.Check.OnLoad do
     format_issue(issue_meta,
       message:
         "@on_load here will run again on every hot upgrade that loads this module, " <>
-          "not only when the node boots.",
+          "not only when the node boots. Make the function safe to run more than once, " <>
+          "or do the work in a supervised process.",
       trigger: "on_load",
       line_no: AST.line(ast)
     )

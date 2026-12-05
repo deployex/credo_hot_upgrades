@@ -57,7 +57,7 @@ defmodule CredoHotUpgrades.Check.ClosureInState do
   defp traverse_sinks(ast, issues, issue_meta) do
     case sink_value(ast) do
       {label, value} ->
-        if contains_closure?(value) do
+        if AST.holds_closure?(value) do
           {ast, [issue_for(issue_meta, ast, label) | issues]}
         else
           {ast, issues}
@@ -80,7 +80,7 @@ defmodule CredoHotUpgrades.Check.ClosureInState do
   end
 
   defp bare_send({:send, meta, [_dest, message]} = ast, issues, issue_meta) do
-    if contains_closure?(message) do
+    if AST.holds_closure?(message) do
       {ast, [issue_for(issue_meta, {:send, meta, nil}, "send") | issues]}
     else
       {ast, issues}
@@ -105,12 +105,16 @@ defmodule CredoHotUpgrades.Check.ClosureInState do
 
   defp traverse_genserver_state(ast, issues, _issue_meta), do: {ast, issues}
 
-  defp closures_in_returned_state({_, _, [_signature, [do: body]]}, issue_meta) do
-    {_, found} = Macro.prewalk(body, [], &collect_state_closures(&1, &2, issue_meta))
-    found
-  end
+  defp closures_in_returned_state(clause, issue_meta) do
+    case AST.clause_blocks(clause) do
+      nil ->
+        []
 
-  defp closures_in_returned_state(_, _issue_meta), do: []
+      blocks ->
+        {_, found} = Macro.prewalk(blocks, [], &collect_state_closures(&1, &2, issue_meta))
+        found
+    end
+  end
 
   defp collect_state_closures(node, acc, issue_meta) do
     case map_pairs(node) do
@@ -137,24 +141,13 @@ defmodule CredoHotUpgrades.Check.ClosureInState do
 
   defp map_pairs(_), do: nil
 
-  defp contains_closure?(ast) do
-    {_, found?} =
-      Macro.prewalk(ast, false, fn node, acc ->
-        if acc do
-          {node, true}
-        else
-          {node, AST.closure?(node)}
-        end
-      end)
-
-    found?
-  end
-
   defp issue_for(issue_meta, ast, trigger) do
     format_issue(issue_meta,
       message:
         "A local function kept past this call, in #{trigger}. It fails with " <>
-          "BadFunctionError once the module that built it is replaced.",
+          "BadFunctionError once the module that built it is replaced. Keep data or " <>
+          "{module, function, args}, or a capture through the module such as " <>
+          "&__MODULE__.name/arity with the function public.",
       trigger: trigger,
       line_no: AST.line(ast)
     )

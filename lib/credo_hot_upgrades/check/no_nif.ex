@@ -46,8 +46,10 @@ defmodule CredoHotUpgrades.Check.NoNif do
   defp issue_for(issue_meta, ast) do
     format_issue(issue_meta,
       message:
-        "Loading a NIF here. A hot upgrade that changes this library's native code " <>
-          "cannot be applied in place, see the native code rule in beam-hotupgrades.",
+        "Loading a NIF here. A hot upgrade that changes this module or its shared " <>
+          "object fails and restarts the node, unless the library defines the upgrade " <>
+          "callback. Deploy such a release in full. See " <>
+          "https://github.com/deployex/beam-hotupgrades#good-practices-for-a-project-that-can-be-hot-upgraded",
       trigger: "load_nif",
       line_no: AST.line(ast)
     )

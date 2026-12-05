@@ -53,7 +53,8 @@ defmodule CredoHotUpgrades.Check.TelemetryLocalHandler do
     format_issue(issue_meta,
       message:
         ":telemetry.#{fun}/4 given a local function here. It keeps a capture of this " <>
-          "module's current version and fails after the module is replaced.",
+          "module's current version and fails after the module is replaced. Attach " <>
+          "&__MODULE__.name/4 with the function public.",
       trigger: "telemetry.#{fun}",
       line_no: AST.line(ast)
     )

@@ -57,12 +57,16 @@ defmodule CredoHotUpgrades.Check.SupervisorInitSideEffects do
 
   defp traverse(ast, issues, _issue_meta), do: {ast, issues}
 
-  defp side_effects_in_clause({_, _, [_signature, [do: body]]}, issue_meta) do
-    {_, found} = Macro.prewalk(body, [], &collect_side_effect(&1, &2, issue_meta))
-    found
-  end
+  defp side_effects_in_clause(clause, issue_meta) do
+    case AST.clause_blocks(clause) do
+      nil ->
+        []
 
-  defp side_effects_in_clause(_, _issue_meta), do: []
+      blocks ->
+        {_, found} = Macro.prewalk(blocks, [], &collect_side_effect(&1, &2, issue_meta))
+        found
+    end
+  end
 
   defp collect_side_effect(node, acc, issue_meta) do
     case matched_side_effect(node) do
@@ -85,7 +89,8 @@ defmodule CredoHotUpgrades.Check.SupervisorInitSideEffects do
     format_issue(issue_meta,
       message:
         "#{AST.module_name(module)}.#{fun} called in a supervisor's init/1. A hot " <>
-          "upgrade of this supervisor runs init/1 again, on the live process.",
+          "upgrade of this supervisor runs init/1 again, on the live process. Do it in " <>
+          "a child of the supervisor, which is started once.",
       trigger: "#{AST.module_name(module)}.#{fun}",
       line_no: AST.line(node)
     )

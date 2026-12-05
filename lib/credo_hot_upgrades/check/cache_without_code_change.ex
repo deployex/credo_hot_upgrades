@@ -90,7 +90,8 @@ defmodule CredoHotUpgrades.Check.CacheWithoutCodeChange do
     format_issue(issue_meta,
       message:
         "This GenServer fills a cache with #{name} and defines no code_change/3. After a " <>
-          "hot upgrade the cache still has the shape the old code wrote, rebuild it there.",
+          "hot upgrade the cache still has the shape the old code wrote. Define " <>
+          "code_change/3 in this module and rebuild the cache in it.",
       trigger: name,
       line_no: AST.line(write)
     )

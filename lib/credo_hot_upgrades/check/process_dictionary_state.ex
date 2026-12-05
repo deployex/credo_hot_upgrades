@@ -42,12 +42,16 @@ defmodule CredoHotUpgrades.Check.ProcessDictionaryState do
 
   defp traverse(ast, issues, _issue_meta), do: {ast, issues}
 
-  defp process_put_in_clause({_, _, [_signature, [do: body]]}, issue_meta) do
-    {_, found} = Macro.prewalk(body, [], &collect_process_put(&1, &2, issue_meta))
-    found
-  end
+  defp process_put_in_clause(clause, issue_meta) do
+    case AST.clause_blocks(clause) do
+      nil ->
+        []
 
-  defp process_put_in_clause(_, _issue_meta), do: []
+      blocks ->
+        {_, found} = Macro.prewalk(blocks, [], &collect_process_put(&1, &2, issue_meta))
+        found
+    end
+  end
 
   defp collect_process_put(node, acc, issue_meta) do
     if process_put_call?(node) do
@@ -68,7 +72,8 @@ defmodule CredoHotUpgrades.Check.ProcessDictionaryState do
     format_issue(issue_meta,
       message:
         "Process.put/2 in a GenServer callback. code_change/3 migrates the state a " <>
-          "callback returns, never the process dictionary.",
+          "callback returns, never the process dictionary. Keep the value in the state " <>
+          "the callback returns.",
       trigger: "Process.put",
       line_no: AST.line(node)
     )
