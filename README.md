@@ -42,6 +42,7 @@ Add the plugin to your `.credo.exs` (creating one if you have none):
 ```
 
 The plugin registers every check below, there is no list to maintain by hand, and a new check arrives with a `credo_hot_upgrades` upgrade.
+That one line is enough in a `.credo.exs` that lists its own `checks: %{enabled: [...]}` too, the file `mix credo.gen.config` writes. Credo drops what a plugin registers there, so the plugin adds the checks the project does not name.
 Then, as part of the step that already compiles the project:
 
 ```

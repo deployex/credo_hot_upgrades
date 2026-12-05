@@ -19,6 +19,8 @@
 
  * [[`PR-5`](https://github.com/deployex/credo_hot_upgrades/pull/5)] A module named through `__MODULE__`, as in `__MODULE__.Supervisor.new(attrs)` or `__MODULE__.Options.t()`, no longer crashes `ClosureInState`, `CompileTimeEnv`, `LocalAcceptLoop` and `CacheWithoutCodeChange`.
 
+ * [[`PR-7`](https://github.com/deployex/credo_hot_upgrades/pull/7)] The checks run in a project whose `.credo.exs` lists its own `checks: %{enabled: [...]}`, the file `mix credo.gen.config` writes. Credo drops there the checks a plugin registers, so the plugin line enabled nothing, with no error. The plugin now adds the checks the project does not name.
+
 ### Enhancements
  * [[`PR-2`](https://github.com/deployex/credo_hot_upgrades/pull/2)] New check `CHU0013` `LiveViewClosure`: a closure kept in a LiveView socket by `attach_hook`, `assign`, or the `dom_id:` of a stream.
  * [[`PR-3`](https://github.com/deployex/credo_hot_upgrades/pull/3)] New check `CHU0014` `CacheWithoutCodeChange`: a `GenServer` that fills a `:persistent_term` or an ETS table and defines no `code_change/3`.
