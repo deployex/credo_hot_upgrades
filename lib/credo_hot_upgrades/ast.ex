@@ -28,6 +28,33 @@ defmodule CredoHotUpgrades.AST do
   def closure?({:&, _, [_]}), do: true
   def closure?(_), do: false
 
+  @doc """
+  True when the value holds a closure that is kept with it: the value is one,
+  or it is a tuple, a list, a map or a struct with one somewhere inside.
+
+  The arguments of a call are not looked at. In
+  `{:rows, Enum.map(rows, &format/1)}` the capture is used by `Enum.map/2`
+  while the tuple is built, and what is kept is the list it returns.
+  """
+  def holds_closure?(ast) do
+    cond do
+      closure?(ast) -> true
+      is_list(ast) -> Enum.any?(ast, &holds_closure?/1)
+      true -> holds_closure_in_data?(ast)
+    end
+  end
+
+  # {a, b}, written as it is, and a keyword or map pair
+  defp holds_closure_in_data?({left, right}), do: holds_closure?(left) or holds_closure?(right)
+  # {a, b, c}
+  defp holds_closure_in_data?({:{}, _, elements}), do: holds_closure?(elements)
+  # %{k: v} and %{map | k: v}
+  defp holds_closure_in_data?({:%{}, _, pairs}), do: holds_closure?(pairs)
+  defp holds_closure_in_data?({:|, _, [_base, updates]}), do: holds_closure?(updates)
+  # %Struct{k: v}
+  defp holds_closure_in_data?({:%, _, [_name, map]}), do: holds_closure?(map)
+  defp holds_closure_in_data?(_), do: false
+
   @doc "True for a remote call `Mod.fun(...)` or `:mod.fun(...)`, false otherwise."
   def remote_call?({{:., _, [_module, _fun]}, _, _args}), do: true
   def remote_call?(_), do: false
@@ -71,6 +98,21 @@ defmodule CredoHotUpgrades.AST do
       _ -> false
     end)
   end
+
+  @doc """
+  The blocks of a `def`/`defp` clause, as the keyword list Elixir quotes them
+  into: `[do: body]`, and `rescue:`, `catch:`, `else:` and `after:` when the
+  function has them. `nil` for a clause with no body.
+
+  Walk the whole list to look at everything the function does, or take `:do`
+  from it for its statements.
+  """
+  def clause_blocks({kind, _, [_signature, blocks]})
+      when kind in [:def, :defp] and is_list(blocks) do
+    if Keyword.keyword?(blocks) and Keyword.has_key?(blocks, :do), do: blocks
+  end
+
+  def clause_blocks(_), do: nil
 
   @doc "True when the module body uses or implements the given behaviour (`GenServer`, `Supervisor`, `Application`, ...)."
   def uses_behaviour?({:defmodule, _, [_name, [do: {:__block__, _, body}]]}, behaviour) do

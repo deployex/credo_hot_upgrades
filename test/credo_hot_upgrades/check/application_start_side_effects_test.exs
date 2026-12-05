@@ -126,4 +126,23 @@ defmodule CredoHotUpgrades.Check.ApplicationStartSideEffectsTest do
              |> Credo.SourceFile.parse("nofilename")
              |> ApplicationStartSideEffects.run(allowed: ["MyApp.Banner"])
   end
+
+  test "looks at a start/2 that has a rescue block" do
+    source = """
+    defmodule MyApp.Application do
+      use Application
+
+      def start(_type, _args) do
+        :ets.new(:rates, [:named_table])
+        MyApp.Instrumentation.setup()
+        Supervisor.start_link([], strategy: :one_for_one)
+      rescue
+        error -> {:error, error}
+      end
+    end
+    """
+
+    assert ["MyApp.Instrumentation.setup", "ets.new"] =
+             ApplicationStartSideEffects |> triggers(source) |> Enum.sort()
+  end
 end

@@ -69,7 +69,8 @@ defmodule CredoHotUpgrades.Check.CompileTimeEnv do
     format_issue(issue_meta,
       message:
         "@#{attr_name} reads #{module}.#{fun} at compile time. A hot upgrade loads this " <>
-          "module as-is and never re-evaluates the attribute.",
+          "module as-is and never re-evaluates the attribute. Read the value in a " <>
+          "function, where it is used.",
       trigger: "@#{attr_name}",
       line_no: AST.line(ast)
     )

@@ -59,7 +59,8 @@ defmodule CredoHotUpgrades.Check.LoggerLocalFilter do
     format_issue(issue_meta,
       message:
         ":logger.#{fun_name}/_ given a local function here. :logger removes a filter " <>
-          "that fails after the module it closes over is replaced, silently.",
+          "that fails after the module it closes over is replaced, silently. Pass " <>
+          "{&__MODULE__.name/2, arg} with the function public.",
       trigger: "logger.#{fun_name}",
       line_no: AST.line(ast)
     )

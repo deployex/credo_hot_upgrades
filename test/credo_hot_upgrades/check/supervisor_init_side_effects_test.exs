@@ -61,4 +61,21 @@ defmodule CredoHotUpgrades.Check.SupervisorInitSideEffectsTest do
 
     assert [] = issues(SupervisorInitSideEffects, source)
   end
+
+  test "looks at an init/1 that has a rescue block" do
+    source = """
+    defmodule MyApp.Supervisor do
+      use Supervisor
+
+      def init(_opts) do
+        :ets.new(:rates, [:named_table])
+        Supervisor.init([], strategy: :one_for_one)
+      rescue
+        _error -> :ignore
+      end
+    end
+    """
+
+    assert ["ets.new"] = triggers(SupervisorInitSideEffects, source)
+  end
 end

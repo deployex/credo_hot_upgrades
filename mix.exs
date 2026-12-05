@@ -1,7 +1,7 @@
 defmodule CredoHotUpgrades.MixProject do
   use Mix.Project
 
-  @version "0.2.0"
+  @version "1.0.0"
   @source_url "https://github.com/deployex/credo_hot_upgrades"
 
   def project do
@@ -57,15 +57,19 @@ defmodule CredoHotUpgrades.MixProject do
 
   defp package do
     [
+      files: ~w(lib priv .formatter.exs mix.exs README.md LICENSE CHANGELOG.md usage-rules.md),
       licenses: ["MIT"],
-      links: %{"GitHub" => @source_url}
+      links: %{
+        "GitHub" => @source_url,
+        "Changelog" => "#{@source_url}/blob/main/CHANGELOG.md"
+      }
     ]
   end
 
   defp docs do
     [
       main: "readme",
-      extras: ["README.md", "LICENSE"]
+      extras: ["README.md", "usage-rules.md", "CHANGELOG.md", "LICENSE"]
     ]
   end
 end

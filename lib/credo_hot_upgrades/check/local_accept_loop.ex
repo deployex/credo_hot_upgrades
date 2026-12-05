@@ -39,13 +39,13 @@ defmodule CredoHotUpgrades.Check.LocalAcceptLoop do
     Credo.Code.prewalk(source_file, &traverse(&1, &2, issue_meta))
   end
 
-  defp traverse({kind, _, [signature, [do: body]]} = ast, issues, issue_meta)
+  defp traverse({kind, _, [signature, _blocks]} = ast, issues, issue_meta)
        when kind in [:def, :defp] do
-    case fun_name(signature) do
-      nil ->
+    case {fun_name(signature), AST.clause_blocks(ast)} do
+      {name, body} when is_nil(name) or is_nil(body) ->
         {ast, issues}
 
-      name ->
+      {name, body} ->
         if accept_call?(body) and bare_local_call?(body, name) do
           {ast, [issue_for(issue_meta, ast, name) | issues]}
         else
