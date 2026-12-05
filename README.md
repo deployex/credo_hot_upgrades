@@ -61,6 +61,14 @@ Silence a single line you know is fine the same way:
 # credo:disable-for-next-line CredoHotUpgrades.Check.ClosureInState
 ```
 
+### Umbrella projects
+
+An umbrella is set up the same way: the two dependencies in the `mix.exs` of the umbrella, and one `.credo.exs` at its root with the plugin line.
+`mix credo` run from the root looks at every application, and the test files of each one, under `apps/<app>/test/`, are left out like those of a single project.
+
+To run `mix credo` from inside one application, that application needs the two dependencies in its own `mix.exs` as well, or Mix does not find the task there.
+It still reads the `.credo.exs` of the umbrella, Credo looks for it in the directories above.
+
 ## The checks
 
 Each one is a real, verified failure mode, not a guess.
