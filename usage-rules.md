@@ -11,6 +11,8 @@ Only these checks, with output to parse:
 mix credo --only CredoHotUpgrades --format json
 ```
 
+In an umbrella, run it from the root: one `.credo.exs` there covers every application.
+
 The reasoning behind one warning:
 
 ```

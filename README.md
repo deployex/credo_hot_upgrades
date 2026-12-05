@@ -42,6 +42,7 @@ Add the plugin to your `.credo.exs` (creating one if you have none):
 ```
 
 The plugin registers every check below, there is no list to maintain by hand, and a new check arrives with a `credo_hot_upgrades` upgrade.
+That one line is enough in a `.credo.exs` that lists its own `checks: %{enabled: [...]}` too, the file `mix credo.gen.config` writes. Credo drops what a plugin registers there, so the plugin adds the checks the project does not name.
 Then, as part of the step that already compiles the project:
 
 ```
@@ -59,6 +60,14 @@ Silence a single line you know is fine the same way:
 ```elixir
 # credo:disable-for-next-line CredoHotUpgrades.Check.ClosureInState
 ```
+
+### Umbrella projects
+
+An umbrella is set up the same way: the two dependencies in the `mix.exs` of the umbrella, and one `.credo.exs` at its root with the plugin line.
+`mix credo` run from the root looks at every application, and the test files of each one, under `apps/<app>/test/`, are left out like those of a single project.
+
+To run `mix credo` from inside one application, that application needs the two dependencies in its own `mix.exs` as well, or Mix does not find the task there.
+It still reads the `.credo.exs` of the umbrella, Credo looks for it in the directories above.
 
 ## The checks
 
