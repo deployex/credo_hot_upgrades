@@ -65,4 +65,22 @@ defmodule CredoHotUpgrades.Check.LocalReceiveLoopTest do
 
     assert ["loop"] = triggers(LocalReceiveLoop, source)
   end
+
+  test "flags a loop on a timer, which recurses from the after clause of its receive" do
+    source = """
+    defmodule MyApp.Ticker do
+      def loop(state) do
+        receive do
+          :stop -> :ok
+        after
+          1_000 -> loop(tick(state))
+        end
+      end
+
+      defp tick(state), do: state
+    end
+    """
+
+    assert ["loop"] = triggers(LocalReceiveLoop, source)
+  end
 end

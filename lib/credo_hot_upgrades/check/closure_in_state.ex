@@ -117,11 +117,41 @@ defmodule CredoHotUpgrades.Check.ClosureInState do
   end
 
   defp collect_state_closures(node, acc, issue_meta) do
+    acc =
+      if node |> returned_state() |> sequence_holds_closure?() do
+        [issue_for(issue_meta, node, "state") | acc]
+      else
+        acc
+      end
+
     case map_pairs(node) do
       nil -> {node, acc}
       pairs -> {node, closure_issues(pairs, node, issue_meta) ++ acc}
     end
   end
+
+  # The state in what a callback returns: {:ok, state}, {:noreply, state, timeout},
+  # {:reply, reply, state}, {:stop, reason, state}, {:stop, reason, reply, state}.
+  defp returned_state({tag, state}) when tag in [:ok, :noreply], do: state
+  defp returned_state({:{}, _, [tag, state, _]}) when tag in [:ok, :noreply], do: state
+  defp returned_state({:{}, _, [tag, _, state]}) when tag in [:reply, :stop], do: state
+  defp returned_state({:{}, _, [:reply, _, state, _]}), do: state
+  defp returned_state({:{}, _, [:stop, _, _, state]}), do: state
+  defp returned_state(_), do: nil
+
+  # A state that is a tuple or a list, with a closure in it or in a tuple or a list
+  # inside it. A map or a struct is left to the pairs above, which name the key.
+  defp sequence_holds_closure?({left, right}),
+    do: element_closure?(left) or element_closure?(right)
+
+  defp sequence_holds_closure?({:{}, _, elements}), do: Enum.any?(elements, &element_closure?/1)
+
+  defp sequence_holds_closure?(elements) when is_list(elements),
+    do: Enum.any?(elements, &element_closure?/1)
+
+  defp sequence_holds_closure?(_), do: false
+
+  defp element_closure?(element), do: AST.closure?(element) or sequence_holds_closure?(element)
 
   defp closure_issues(pairs, node, issue_meta) do
     for {key, value} <- pairs, AST.closure?(value) do

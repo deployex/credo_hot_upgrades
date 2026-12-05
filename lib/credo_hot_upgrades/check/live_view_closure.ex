@@ -26,19 +26,47 @@ defmodule CredoHotUpgrades.Check.LiveViewClosure do
       This check looks at `attach_hook`, at the values given to `assign`, and at
       the `dom_id:` option of `stream` and `stream_configure`. It does not see a
       function passed as an attribute inside a `~H` template, and it does not
-      follow a function through a variable. `assign` given a `Plug.Conn` is
-      reported too when the call is not qualified, a connection lives for one
-      request, disable the check on that line.
+      follow a function through a variable. `assign` on a variable named
+      `assigns` or `conn` is left alone: the assigns of a function component
+      last for one render, and a connection for one request.
       """
     ]
 
   alias CredoHotUpgrades.AST
 
+  # `assign` on these is not on a socket: the assigns of a function component last for
+  # one render, and a connection for one request.
+  @short_lived [:assigns, :conn]
+
   @impl true
   def run(%SourceFile{} = source_file, params) do
     issue_meta = IssueMeta.for(source_file, params)
-    Credo.Code.prewalk(source_file, &traverse(&1, &2, issue_meta))
+
+    source_file
+    |> Credo.SourceFile.ast()
+    |> Macro.prewalk(&mark_short_lived_pipes/1)
+    |> Credo.Code.prewalk(&traverse(&1, &2, issue_meta))
   end
+
+  # In `assigns |> assign(...)` the call does not hold what it is given, the pipe does,
+  # so the call is marked here, where both are in sight.
+  defp mark_short_lived_pipes({:|>, pipe_meta, [left, {:assign, meta, args}]} = pipe) do
+    if short_lived?(pipe_source(left)) do
+      {:|>, pipe_meta, [left, {:assign, [{:short_lived, true} | meta], args}]}
+    else
+      pipe
+    end
+  end
+
+  defp mark_short_lived_pipes(ast), do: ast
+
+  defp pipe_source({:|>, _, [left, _right]}), do: pipe_source(left)
+  defp pipe_source(ast), do: ast
+
+  defp short_lived?({name, _, context}) when is_atom(name) and is_atom(context),
+    do: name in @short_lived
+
+  defp short_lived?(_), do: false
 
   defp traverse(ast, issues, issue_meta) do
     case call(ast) do
@@ -90,10 +118,11 @@ defmodule CredoHotUpgrades.Check.LiveViewClosure do
 
   # assign(socket, key, value), assign(socket, key: value) and assign(socket, %{key: value}),
   # each of them also piped without the socket: what is kept is always the last argument.
-  defp assign_issues(ast, args, issue_meta) when length(args) in [1, 2, 3] do
+  defp assign_issues({_, meta, _} = ast, args, issue_meta) when length(args) in [1, 2, 3] do
     kept = List.last(args)
 
     cond do
+      meta[:short_lived] || short_lived?(hd(args)) -> []
       AST.closure?(kept) and length(args) > 1 -> [issue_for(issue_meta, ast, "assign")]
       closure_among_pairs?(kept) -> [issue_for(issue_meta, ast, "assign")]
       true -> []

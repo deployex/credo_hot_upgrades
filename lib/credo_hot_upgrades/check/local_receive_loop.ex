@@ -56,11 +56,13 @@ defmodule CredoHotUpgrades.Check.LocalReceiveLoop do
     {_, bodies} =
       Macro.prewalk(body, [], fn
         {:receive, _, [opts]} = node, acc when is_list(opts) ->
+          # the clauses of the receive and the one of its `after`, a loop on a
+          # timer recurses from there
           clause_bodies =
-            opts
-            |> Keyword.get(:do, [])
-            |> List.wrap()
-            |> Enum.map(fn {:->, _, [_pattern, clause_body]} -> clause_body end)
+            for block <- [:do, :after],
+                {:->, _, [_pattern, clause_body]} <- opts |> Keyword.get(block, []) |> List.wrap() do
+              clause_body
+            end
 
           {node, acc ++ clause_bodies}
 

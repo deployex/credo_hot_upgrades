@@ -70,4 +70,18 @@ defmodule CredoHotUpgrades.Check.TelemetryLocalHandlerTest do
 
     assert ["telemetry.attach"] = triggers(TelemetryLocalHandler, source)
   end
+
+  test "does not flag a capture of a Kernel function, and flags one of a Kernel macro" do
+    source = """
+    defmodule MyApp.Telemetry do
+      def setup do
+        :telemetry.attach("one", [:my, :event], &send/2, nil)
+        :telemetry.attach("two", [:my, :event], &is_nil/1, nil)
+      end
+    end
+    """
+
+    assert ["telemetry.attach"] = triggers(TelemetryLocalHandler, source)
+    assert [%{line_no: 4}] = issues(TelemetryLocalHandler, source)
+  end
 end
