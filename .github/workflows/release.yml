@@ -1,0 +1,72 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, without the leading v (e.g. 0.1.0). Must match the version already committed in mix.exs."
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      # workflow_dispatch lets the person running it pick any branch from the
+      # GitHub UI - without this, selecting a feature branch by mistake would
+      # tag and publish it as a release.
+      - name: Require main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Releases are only cut from main (got ${{ github.ref }}). Re-run this workflow with main selected as the branch."
+          exit 1
+
+      - uses: actions/checkout@v7
+
+      - name: Setup BEAM
+        uses: erlef/setup-beam@v1
+        with:
+          otp-version: 29
+          elixir-version: 1.20.5
+
+      - name: Install Elixir dependencies
+        run: mix do deps.get + compile --warnings-as-errors
+
+      # mix.exs is the source of truth for the version, a PR bumps it like
+      # any other change. This only checks the two agree, it never edits
+      # mix.exs itself.
+      - name: Check mix.exs version matches the input
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          MIX_VERSION=$(mix run -e 'IO.puts(Mix.Project.config()[:version])')
+          if [ "$MIX_VERSION" != "$VERSION" ]; then
+            echo "::error::mix.exs has version $MIX_VERSION, but this workflow was run with version $VERSION. Bump mix.exs in a PR first."
+            exit 1
+          fi
+
+      - name: Run tests
+        run: mix test
+
+      - name: Credo
+        run: mix credo --strict
+
+      # git tag -a (an annotated tag, which `make release` creates) needs a
+      # committer identity configured - actions/checkout doesn't set one.
+      - name: Configure git identity for the release tag
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+      - name: Tag the release
+        env:
+          VERSION: ${{ inputs.version }}
+        run: make release VERSION="$VERSION"
+
+      - name: Publish to Hex
+        env:
+          HEX_API_KEY: ${{ secrets.HEX_API_KEY }}
+        run: mix hex.publish --yes

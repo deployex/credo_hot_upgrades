@@ -90,6 +90,12 @@ Those are Jellyfish's and relup-guard's job, not this one's, see [What this is n
 
 A closure stored through several indirections (a variable built in one function, passed through two more, then stored in a fourth) may not be caught, each rule matches the shapes in its own examples, not every path a value could travel to reach the same sink.
 
+## Releasing
+
+Bump `@version` in `mix.exs` in its own PR first, merge it to `main`, then run the "Release" workflow from the Actions tab with that same version.
+It checks the version it was given against `mix.exs`, runs the test suite and Credo, tags the release, and publishes to Hex.
+Nothing here edits `mix.exs` for you, the committed version is always the source of truth.
+
 ## License
 
 [MIT](LICENSE).
