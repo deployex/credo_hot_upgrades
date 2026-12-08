@@ -1,4 +1,12 @@
-# CHANGELOG (v1.0.X)
+# CHANGELOG (v1.1.X)
+
+## 1.1.0 🚀 (2026-12-08)
+
+### Bug fixes
+ * [[`PR-10`](https://github.com/deployex/credo_hot_upgrades/pull/10)] A call made through `alias Mod, as: Local` is now seen the same way as one made through `Mod` directly. `ClosureInState`, `ProcessDictionaryState`, `TelemetryLocalHandler`, `LoggerLocalFilter`, `ApplicationStartSideEffects`, `SupervisorInitSideEffects`, `CacheWithoutCodeChange`, `ClosureInOptions`, `NoNif`, `CompileTimeEnv`, `LocalAcceptLoop` and `LiveViewClosure` no longer miss a call reached through a local alias. A project that aliases `Process`, `:telemetry`, `:logger`, `:ets`, `Task`, `Agent`, `:erlang`, `:gen_tcp` or `Phoenix.LiveView` under another name can see new findings.
+
+### Enhancements
+ * [[`PR-11`](https://github.com/deployex/credo_hot_upgrades/pull/11)] New check `CHU0015` `CompileTimeDefault`: a call kept as a `defstruct` default, or as `default:` in an Ecto `field` or an Ash `attribute`, baked into the module at compile time the same way a module attribute is.
 
 ## 1.0.0 🚀 (2026-12-05)
 
@@ -29,4 +37,5 @@
  * CredoHotUpgrades is now 1.0.0: the check names, their ids and their parameters are stable and will follow semantic versioning going forward.
 
 # 🚀 Previous Releases
+ * [1.0.0 (2026-12-05)](https://hex.pm/packages/credo_hot_upgrades/1.0.0)
  * [0.1.0 (2026-12-05)](https://hex.pm/packages/credo_hot_upgrades/0.1.0)
