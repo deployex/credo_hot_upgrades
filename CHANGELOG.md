@@ -1,5 +1,11 @@
 # CHANGELOG (v1.1.X)
 
+## 1.1.1 🚀 (2026-12-08)
+
+### Bug fixes
+ * [[`PR-13`](https://github.com/deployex/credo_hot_upgrades/pull/13)] `CompileTimeDefault` no longer flags `:timer.seconds/1`, `minutes/1`, `hours/1` or `hms/3` kept as a `defstruct`, Ecto `field`, or Ash `attribute` default. Each is pure arithmetic on the literal it is given, baking in the result changes nothing: found by running 1.1.0 against a real codebase, [deployex/deployex#443](https://github.com/deployex/deployex/pull/443).
+ * [[`PR-13`](https://github.com/deployex/credo_hot_upgrades/pull/13)] `usage-rules.md`'s checks table lists `CompileTimeDefault`, which 1.1.0 shipped without it.
+
 ## 1.1.0 🚀 (2026-12-08)
 
 ### Bug fixes
@@ -37,5 +43,6 @@
  * CredoHotUpgrades is now 1.0.0: the check names, their ids and their parameters are stable and will follow semantic versioning going forward.
 
 # 🚀 Previous Releases
+ * [1.1.0 (2026-12-08)](https://hex.pm/packages/credo_hot_upgrades/1.1.0)
  * [1.0.0 (2026-12-05)](https://hex.pm/packages/credo_hot_upgrades/1.0.0)
  * [0.1.0 (2026-12-05)](https://hex.pm/packages/credo_hot_upgrades/0.1.0)
