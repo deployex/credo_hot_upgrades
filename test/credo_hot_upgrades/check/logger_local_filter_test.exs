@@ -42,4 +42,20 @@ defmodule CredoHotUpgrades.Check.LoggerLocalFilterTest do
 
     assert [] = issues(LoggerLocalFilter, source)
   end
+
+  test "flags :logger.add_primary_filter through an alias, as: L" do
+    source = """
+    defmodule MyApp.LogFilters do
+      alias :logger, as: L
+
+      def setup do
+        L.add_primary_filter(:health, {&drop_health/2, []})
+      end
+
+      def drop_health(log, _), do: log
+    end
+    """
+
+    assert ["logger.add_primary_filter"] = triggers(LoggerLocalFilter, source)
+  end
 end

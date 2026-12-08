@@ -84,4 +84,20 @@ defmodule CredoHotUpgrades.Check.TelemetryLocalHandlerTest do
     assert ["telemetry.attach"] = triggers(TelemetryLocalHandler, source)
     assert [%{line_no: 4}] = issues(TelemetryLocalHandler, source)
   end
+
+  test "flags :telemetry.attach_many through an alias, as: T" do
+    source = """
+    defmodule MyApp.Telemetry do
+      alias :telemetry, as: T
+
+      def setup do
+        T.attach_many("my-handler", [[:my, :event]], &handle_event/4, nil)
+      end
+
+      def handle_event(_, _, _, _), do: :ok
+    end
+    """
+
+    assert ["telemetry.attach_many"] = triggers(TelemetryLocalHandler, source)
+  end
 end

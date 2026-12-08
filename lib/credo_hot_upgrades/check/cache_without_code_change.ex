@@ -51,41 +51,42 @@ defmodule CredoHotUpgrades.Check.CacheWithoutCodeChange do
   @impl true
   def run(%SourceFile{} = source_file, params) do
     issue_meta = IssueMeta.for(source_file, params)
-    Credo.Code.prewalk(source_file, &traverse(&1, &2, issue_meta))
+    aliases = source_file |> Credo.SourceFile.ast() |> AST.aliases()
+    Credo.Code.prewalk(source_file, &traverse(&1, &2, issue_meta, aliases))
   end
 
-  defp traverse({:defmodule, _, [_name, [do: body]]} = ast, issues, issue_meta) do
+  defp traverse({:defmodule, _, [_name, [do: body]]} = ast, issues, issue_meta, aliases) do
     with true <- AST.uses_behaviour?(ast, :GenServer),
          [] <- AST.def_clauses(ast, :code_change),
-         [write | _] <- cache_writes(body) do
-      {ast, [issue_for(issue_meta, write) | issues]}
+         [write | _] <- cache_writes(body, aliases) do
+      {ast, [issue_for(issue_meta, write, aliases) | issues]}
     else
       _ -> {ast, issues}
     end
   end
 
-  defp traverse(ast, issues, _issue_meta), do: {ast, issues}
+  defp traverse(ast, issues, _issue_meta, _aliases), do: {ast, issues}
 
   # The writes of this module, in source order, leaving out the ones of a module nested in it.
-  defp cache_writes(body) do
+  defp cache_writes(body, aliases) do
     {_, found} =
       Macro.prewalk(body, [], fn
         {:defmodule, _, _}, acc -> {nil, acc}
-        node, acc -> if write?(node), do: {node, [node | acc]}, else: {node, acc}
+        node, acc -> if write?(node, aliases), do: {node, [node | acc]}, else: {node, acc}
       end)
 
     Enum.reverse(found)
   end
 
-  defp write?(node) do
+  defp write?(node, aliases) do
     case AST.remote_call_mfa(node) do
-      {module, fun, arity} -> {AST.module_name(module), fun, arity} in @writes
+      {module, fun, arity} -> {AST.module_name(module, aliases), fun, arity} in @writes
       nil -> false
     end
   end
 
-  defp issue_for(issue_meta, {{:., _, [module, fun]}, _, _} = write) do
-    name = ":#{AST.module_name(module)}.#{fun}"
+  defp issue_for(issue_meta, {{:., _, [module, fun]}, _, _} = write, aliases) do
+    name = ":#{AST.module_name(module, aliases)}.#{fun}"
 
     format_issue(issue_meta,
       message:

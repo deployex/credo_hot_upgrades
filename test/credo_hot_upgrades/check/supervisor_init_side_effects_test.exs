@@ -78,4 +78,20 @@ defmodule CredoHotUpgrades.Check.SupervisorInitSideEffectsTest do
 
     assert ["ets.new"] = triggers(SupervisorInitSideEffects, source)
   end
+
+  test "flags :ets.new through an alias, as: E" do
+    source = """
+    defmodule MyApp.Supervisor do
+      use Supervisor
+      alias :ets, as: E
+
+      def init(_args) do
+        E.new(:my_table, [:named_table, :public])
+        Supervisor.init([], strategy: :one_for_one)
+      end
+    end
+    """
+
+    assert ["ets.new"] = triggers(SupervisorInitSideEffects, source)
+  end
 end

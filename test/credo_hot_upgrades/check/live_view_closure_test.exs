@@ -43,6 +43,22 @@ defmodule CredoHotUpgrades.Check.LiveViewClosureTest do
     assert ["attach_hook"] = triggers(LiveViewClosure, source)
   end
 
+  test "flags attach_hook called through an alias of Phoenix.LiveView" do
+    source = """
+    defmodule MyAppWeb.Hooks do
+      alias Phoenix.LiveView, as: LV
+
+      def on_mount(:default, _params, _session, socket) do
+        {:cont, LV.attach_hook(socket, :nav, :handle_params, &set_path/3)}
+      end
+
+      defp set_path(_params, _uri, socket), do: {:cont, socket}
+    end
+    """
+
+    assert ["attach_hook"] = triggers(LiveViewClosure, source)
+  end
+
   test "does not flag attach_hook with a capture through the module" do
     source = """
     defmodule MyAppWeb.PageLive do

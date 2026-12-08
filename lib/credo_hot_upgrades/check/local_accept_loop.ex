@@ -36,17 +36,18 @@ defmodule CredoHotUpgrades.Check.LocalAcceptLoop do
   @impl true
   def run(%SourceFile{} = source_file, params) do
     issue_meta = IssueMeta.for(source_file, params)
-    Credo.Code.prewalk(source_file, &traverse(&1, &2, issue_meta))
+    aliases = source_file |> Credo.SourceFile.ast() |> AST.aliases()
+    Credo.Code.prewalk(source_file, &traverse(&1, &2, issue_meta, aliases))
   end
 
-  defp traverse({kind, _, [signature, _blocks]} = ast, issues, issue_meta)
+  defp traverse({kind, _, [signature, _blocks]} = ast, issues, issue_meta, aliases)
        when kind in [:def, :defp] do
     case {fun_name(signature), AST.clause_blocks(ast)} do
       {name, body} when is_nil(name) or is_nil(body) ->
         {ast, issues}
 
       {name, body} ->
-        if accept_call?(body) and bare_local_call?(body, name) do
+        if accept_call?(body, aliases) and bare_local_call?(body, name) do
           {ast, [issue_for(issue_meta, ast, name) | issues]}
         else
           {ast, issues}
@@ -54,18 +55,21 @@ defmodule CredoHotUpgrades.Check.LocalAcceptLoop do
     end
   end
 
-  defp traverse(ast, issues, _issue_meta), do: {ast, issues}
+  defp traverse(ast, issues, _issue_meta, _aliases), do: {ast, issues}
 
   defp fun_name({:when, _, [{name, _, _} | _]}) when is_atom(name), do: name
   defp fun_name({name, _, args}) when is_atom(name) and is_list(args), do: name
   defp fun_name(_), do: nil
 
-  defp accept_call?(body) do
+  defp accept_call?(body, aliases) do
     {_, found?} =
       Macro.prewalk(body, false, fn node, acc ->
         case AST.remote_call_mfa(node) do
-          {module, fun, _arity} -> {node, acc or {AST.module_name(module), fun} in @accept_calls}
-          nil -> {node, acc}
+          {module, fun, _arity} ->
+            {node, acc or {AST.module_name(module, aliases), fun} in @accept_calls}
+
+          nil ->
+            {node, acc}
         end
       end)
 

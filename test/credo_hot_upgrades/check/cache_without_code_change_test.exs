@@ -95,4 +95,22 @@ defmodule CredoHotUpgrades.Check.CacheWithoutCodeChangeTest do
 
     assert [":ets.insert"] = triggers(CacheWithoutCodeChange, source)
   end
+
+  test "flags a persistent_term write through an alias, as: PT" do
+    source = """
+    defmodule MyApp.Cache do
+      use GenServer
+      alias :persistent_term, as: PT
+
+      def init(_), do: {:ok, %{}, {:continue, :load}}
+
+      def handle_continue(:load, state) do
+        PT.put({__MODULE__, :all}, %{users: []})
+        {:noreply, state}
+      end
+    end
+    """
+
+    assert [":persistent_term.put"] = triggers(CacheWithoutCodeChange, source)
+  end
 end

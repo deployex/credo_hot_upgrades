@@ -100,6 +100,76 @@ defmodule CredoHotUpgrades.AST do
   def module_name(_), do: nil
 
   @doc """
+  `module_name/1`, resolved through the alias table `aliases/1` builds.
+
+  `P.put/2` in a file with `alias Process, as: P` resolves to `"Process"`,
+  the same name a check already looks for. Only a single-part reference
+  (`P`, never `P.Sub`) is looked up, a check here only ever matches a
+  module by its own, undotted name, and `aliases/1` only ever maps one.
+  """
+  def module_name({:__aliases__, _, [part]} = ast, aliases) when is_atom(part) do
+    Map.get(aliases, Atom.to_string(part), module_name(ast))
+  end
+
+  def module_name(ast, _aliases), do: module_name(ast)
+
+  @doc """
+  Every name an `alias` directive in this file makes local, mapped to the
+  module it names: `alias Process, as: P` maps `"P"` to `"Process"`, and
+  `alias MyApp.Nested` maps `"Nested"` to `"MyApp.Nested"`, the same name
+  Elixir itself would resolve either one to.
+
+  Flat across the whole file, not scoped to where each alias is written:
+  two aliases of the same local name in different scopes are rare enough
+  that a check seeing the wrong one is an acceptable trade, the same one
+  every check here already makes by working from syntax, not a compile.
+  """
+  def aliases(ast) do
+    {_, found} = Macro.prewalk(ast, %{}, &collect_alias/2)
+    found
+  end
+
+  defp collect_alias(
+         {:alias, _, [{{:., _, [{:__aliases__, _, base}, :{}]}, _, parts}]} = node,
+         acc
+       ) do
+    acc =
+      Enum.reduce(parts, acc, fn
+        {:__aliases__, _, part}, acc when is_list(part) ->
+          local = part |> List.last() |> Atom.to_string()
+          Map.put(acc, local, module_name({:__aliases__, [], base ++ part}))
+
+        _, acc ->
+          acc
+      end)
+
+    {node, acc}
+  end
+
+  defp collect_alias({:alias, _, [module_ast, opts]} = node, acc) when is_list(opts) do
+    {node, put_alias(acc, module_ast, opts[:as])}
+  end
+
+  defp collect_alias({:alias, _, [module_ast]} = node, acc) do
+    {node, put_alias(acc, module_ast, nil)}
+  end
+
+  defp collect_alias(node, acc), do: {node, acc}
+
+  defp put_alias(acc, module_ast, as_ast) do
+    case module_name(module_ast) do
+      full when is_binary(full) ->
+        local = if as_ast, do: module_name(as_ast), else: last_segment(full)
+        if is_binary(local), do: Map.put(acc, local, full), else: acc
+
+      nil ->
+        acc
+    end
+  end
+
+  defp last_segment(full), do: full |> String.split(".") |> List.last()
+
+  @doc """
   Finds a `def`/`defp` clause by name anywhere at the top level of a module's
   `do` block, returning its clauses (there can be more than one, for
   different arities or pattern matches).

@@ -145,4 +145,20 @@ defmodule CredoHotUpgrades.Check.ApplicationStartSideEffectsTest do
     assert ["MyApp.Instrumentation.setup", "ets.new"] =
              ApplicationStartSideEffects |> triggers(source) |> Enum.sort()
   end
+
+  test "flags :ets.new through an alias, as: E" do
+    source = """
+    defmodule MyApp.Application do
+      use Application
+      alias :ets, as: E
+
+      def start(_type, _args) do
+        E.new(:rates, [:named_table, :public])
+        Supervisor.start_link([], strategy: :one_for_one)
+      end
+    end
+    """
+
+    assert ["ets.new"] = triggers(ApplicationStartSideEffects, source)
+  end
 end

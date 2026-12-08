@@ -39,26 +39,33 @@ defmodule CredoHotUpgrades.Check.ClosureInOptions do
   @impl true
   def run(%SourceFile{} = source_file, params) do
     issue_meta = IssueMeta.for(source_file, params)
-    Credo.Code.prewalk(source_file, &traverse(&1, &2, issue_meta))
+    aliases = source_file |> Credo.SourceFile.ast() |> AST.aliases()
+    Credo.Code.prewalk(source_file, &traverse(&1, &2, issue_meta, aliases))
   end
 
   # {Task, fn -> ... end} / {Agent, fn -> ... end}, typically in a children list.
   # Elixir quotes a genuine 2-tuple as a literal pair, never as {:{}, _, [...]}.
   defp traverse(
-         {{:__aliases__, _, [module]}, closure_candidate} = ast,
+         {{:__aliases__, _, [_]} = module_ast, closure_candidate} = ast,
          issues,
-         issue_meta
-       )
-       when module in [:Task, :Agent] do
-    flag_if_closure(ast, closure_candidate, issues, issue_meta, "{#{module}, fn}")
+         issue_meta,
+         aliases
+       ) do
+    case AST.module_name(module_ast, aliases) do
+      module when module in ["Task", "Agent"] ->
+        flag_if_closure(ast, closure_candidate, issues, issue_meta, "{#{module}, fn}")
+
+      _ ->
+        {ast, issues}
+    end
   end
 
   # keyword-list entries: configure: fn ..., tag_values: &tags/1, ...
-  defp traverse({key, value} = ast, issues, issue_meta) when key in @option_keys do
+  defp traverse({key, value} = ast, issues, issue_meta, _aliases) when key in @option_keys do
     flag_if_closure(ast, value, issues, issue_meta, "#{key}:")
   end
 
-  defp traverse(ast, issues, _issue_meta), do: {ast, issues}
+  defp traverse(ast, issues, _issue_meta, _aliases), do: {ast, issues}
 
   defp flag_if_closure(ast, value, issues, issue_meta, trigger) do
     if AST.closure?(value) do

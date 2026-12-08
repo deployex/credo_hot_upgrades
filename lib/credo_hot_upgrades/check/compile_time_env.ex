@@ -32,32 +32,33 @@ defmodule CredoHotUpgrades.Check.CompileTimeEnv do
   @impl true
   def run(%SourceFile{} = source_file, params) do
     issue_meta = IssueMeta.for(source_file, params)
-    Credo.Code.prewalk(source_file, &traverse(&1, &2, issue_meta))
+    aliases = source_file |> Credo.SourceFile.ast() |> AST.aliases()
+    Credo.Code.prewalk(source_file, &traverse(&1, &2, issue_meta, aliases))
   end
 
-  defp traverse({:@, _, [{attr_name, _, [value]}]} = ast, issues, issue_meta)
+  defp traverse({:@, _, [{attr_name, _, [value]}]} = ast, issues, issue_meta, aliases)
        when is_atom(attr_name) and attr_name not in [:moduledoc, :doc, :typedoc] do
-    case flagged_call(value) do
+    case flagged_call(value, aliases) do
       nil -> {ast, issues}
       {module, fun} -> {ast, [issue_for(issue_meta, ast, attr_name, module, fun) | issues]}
     end
   end
 
-  defp traverse(ast, issues, _issue_meta), do: {ast, issues}
+  defp traverse(ast, issues, _issue_meta, _aliases), do: {ast, issues}
 
-  defp flagged_call(value) do
+  defp flagged_call(value, aliases) do
     {_, found} =
       Macro.prewalk(value, nil, fn node, acc ->
-        {node, acc || match_flagged(node)}
+        {node, acc || match_flagged(node, aliases)}
       end)
 
     found
   end
 
-  defp match_flagged(node) do
+  defp match_flagged(node, aliases) do
     case AST.remote_call_mfa(node) do
       {module, fun, _arity} ->
-        name = AST.module_name(module)
+        name = AST.module_name(module, aliases)
         if {name, fun} in @flagged, do: {name, fun}
 
       nil ->
