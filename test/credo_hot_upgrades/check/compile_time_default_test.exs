@@ -37,6 +37,31 @@ defmodule CredoHotUpgrades.Check.CompileTimeDefaultTest do
     assert [] = issues(CompileTimeDefault, source)
   end
 
+  test "does not flag :timer.seconds/minutes/hours/hms as a defstruct default" do
+    source = """
+    defmodule MyApp.Config do
+      defstruct period_ms: :timer.seconds(10),
+                min_ready_ms: :timer.minutes(1),
+                max_age_ms: :timer.hours(1),
+                window_ms: :timer.hms(0, 1, 30)
+    end
+    """
+
+    assert [] = issues(CompileTimeDefault, source)
+  end
+
+  test "does not flag :timer.seconds/1 reached through an alias, as: T" do
+    source = """
+    defmodule MyApp.Config do
+      alias :timer, as: T
+
+      defstruct period_ms: T.seconds(10)
+    end
+    """
+
+    assert [] = issues(CompileTimeDefault, source)
+  end
+
   test "flags Ecto.UUID.generate() as a schema field default" do
     source = """
     defmodule MyApp.User do
