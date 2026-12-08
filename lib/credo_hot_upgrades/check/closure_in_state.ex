@@ -47,15 +47,16 @@ defmodule CredoHotUpgrades.Check.ClosureInState do
   @impl true
   def run(%SourceFile{} = source_file, params) do
     issue_meta = IssueMeta.for(source_file, params)
-    sink_issues = Credo.Code.prewalk(source_file, &traverse_sinks(&1, &2, issue_meta))
+    aliases = source_file |> Credo.SourceFile.ast() |> AST.aliases()
+    sink_issues = Credo.Code.prewalk(source_file, &traverse_sinks(&1, &2, issue_meta, aliases))
     state_issues = Credo.Code.prewalk(source_file, &traverse_genserver_state(&1, &2, issue_meta))
     sink_issues ++ state_issues
   end
 
   # :ets.insert/:persistent_term.put/Process.put/GenServer.cast&call with a closure
   # anywhere in the argument that is kept past the call.
-  defp traverse_sinks(ast, issues, issue_meta) do
-    case sink_value(ast) do
+  defp traverse_sinks(ast, issues, issue_meta, aliases) do
+    case sink_value(ast, aliases) do
       {label, value} ->
         if AST.holds_closure?(value) do
           {ast, [issue_for(issue_meta, ast, label) | issues]}
@@ -68,9 +69,9 @@ defmodule CredoHotUpgrades.Check.ClosureInState do
     end
   end
 
-  defp sink_value(ast) do
+  defp sink_value(ast, aliases) do
     with {module, fun, arity} <- AST.remote_call_mfa(ast),
-         name = AST.module_name(module),
+         name = AST.module_name(module, aliases),
          {:ok, index} <- Map.fetch(@sinks, {name, fun, arity}) do
       {_, _, args} = ast
       {"#{name}.#{fun}", Enum.at(args, index)}

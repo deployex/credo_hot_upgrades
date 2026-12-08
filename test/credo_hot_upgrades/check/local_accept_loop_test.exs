@@ -55,4 +55,22 @@ defmodule CredoHotUpgrades.Check.LocalAcceptLoopTest do
 
     assert [] = issues(LocalAcceptLoop, source)
   end
+
+  test "flags an accept loop through an alias, as: TCP" do
+    source = """
+    defmodule MyApp.Listener do
+      alias :gen_tcp, as: TCP
+
+      defp accept_loop(listen) do
+        {:ok, socket} = TCP.accept(listen)
+        serve(socket)
+        accept_loop(listen)
+      end
+
+      defp serve(_socket), do: :ok
+    end
+    """
+
+    assert ["accept_loop"] = triggers(LocalAcceptLoop, source)
+  end
 end

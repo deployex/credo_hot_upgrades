@@ -42,10 +42,12 @@ defmodule CredoHotUpgrades.Check.LiveViewClosure do
   def run(%SourceFile{} = source_file, params) do
     issue_meta = IssueMeta.for(source_file, params)
 
-    source_file
-    |> Credo.SourceFile.ast()
+    file_ast = Credo.SourceFile.ast(source_file)
+    aliases = AST.aliases(file_ast)
+
+    file_ast
     |> Macro.prewalk(&mark_short_lived_pipes/1)
-    |> Credo.Code.prewalk(&traverse(&1, &2, issue_meta))
+    |> Credo.Code.prewalk(&traverse(&1, &2, issue_meta, aliases))
   end
 
   # In `assigns |> assign(...)` the call does not hold what it is given, the pipe does,
@@ -68,8 +70,8 @@ defmodule CredoHotUpgrades.Check.LiveViewClosure do
 
   defp short_lived?(_), do: false
 
-  defp traverse(ast, issues, issue_meta) do
-    case call(ast) do
+  defp traverse(ast, issues, issue_meta, aliases) do
+    case call(ast, aliases) do
       {:attach_hook, args} ->
         {ast, hook_issues(ast, args, issue_meta) ++ issues}
 
@@ -86,14 +88,14 @@ defmodule CredoHotUpgrades.Check.LiveViewClosure do
 
   # A local call (`assign(...)`, also the right-hand side of a pipe) or one
   # qualified with a Phoenix module. `Plug.Conn.assign/3` is left alone.
-  defp call({name, _, args})
+  defp call({name, _, args}, _aliases)
        when name in [:attach_hook, :assign, :stream, :stream_configure] and is_list(args) do
     {name, args}
   end
 
-  defp call({{:., _, [module, name]}, _, args})
+  defp call({{:., _, [module, name]}, _, args}, aliases)
        when name in [:attach_hook, :assign, :stream, :stream_configure] and is_list(args) do
-    if AST.module_name(module) in [
+    if AST.module_name(module, aliases) in [
          "Phoenix.LiveView",
          "Phoenix.Component",
          "LiveView",
@@ -103,7 +105,7 @@ defmodule CredoHotUpgrades.Check.LiveViewClosure do
     end
   end
 
-  defp call(_), do: nil
+  defp call(_, _aliases), do: nil
 
   # attach_hook(socket, name, stage, fun), or piped without the socket
   defp hook_issues(ast, args, issue_meta) when length(args) in [3, 4] do

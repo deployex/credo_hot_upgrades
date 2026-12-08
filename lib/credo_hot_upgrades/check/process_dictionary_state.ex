@@ -24,15 +24,16 @@ defmodule CredoHotUpgrades.Check.ProcessDictionaryState do
   @impl true
   def run(%SourceFile{} = source_file, params) do
     issue_meta = IssueMeta.for(source_file, params)
-    Credo.Code.prewalk(source_file, &traverse(&1, &2, issue_meta))
+    aliases = source_file |> Credo.SourceFile.ast() |> AST.aliases()
+    Credo.Code.prewalk(source_file, &traverse(&1, &2, issue_meta, aliases))
   end
 
-  defp traverse({:defmodule, _, _} = ast, issues, issue_meta) do
+  defp traverse({:defmodule, _, _} = ast, issues, issue_meta, aliases) do
     if AST.uses_behaviour?(ast, :GenServer) do
       new_issues =
         @genserver_callbacks
         |> Enum.flat_map(&AST.def_clauses(ast, &1))
-        |> Enum.flat_map(&process_put_in_clause(&1, issue_meta))
+        |> Enum.flat_map(&process_put_in_clause(&1, issue_meta, aliases))
 
       {ast, new_issues ++ issues}
     else
@@ -40,30 +41,30 @@ defmodule CredoHotUpgrades.Check.ProcessDictionaryState do
     end
   end
 
-  defp traverse(ast, issues, _issue_meta), do: {ast, issues}
+  defp traverse(ast, issues, _issue_meta, _aliases), do: {ast, issues}
 
-  defp process_put_in_clause(clause, issue_meta) do
+  defp process_put_in_clause(clause, issue_meta, aliases) do
     case AST.clause_blocks(clause) do
       nil ->
         []
 
       blocks ->
-        {_, found} = Macro.prewalk(blocks, [], &collect_process_put(&1, &2, issue_meta))
+        {_, found} = Macro.prewalk(blocks, [], &collect_process_put(&1, &2, issue_meta, aliases))
         found
     end
   end
 
-  defp collect_process_put(node, acc, issue_meta) do
-    if process_put_call?(node) do
+  defp collect_process_put(node, acc, issue_meta, aliases) do
+    if process_put_call?(node, aliases) do
       {node, [issue_for(issue_meta, node) | acc]}
     else
       {node, acc}
     end
   end
 
-  defp process_put_call?(node) do
+  defp process_put_call?(node, aliases) do
     case AST.remote_call_mfa(node) do
-      {module, :put, 2} -> AST.module_name(module) == "Process"
+      {module, :put, 2} -> AST.module_name(module, aliases) == "Process"
       _ -> false
     end
   end

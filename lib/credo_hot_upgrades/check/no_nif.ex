@@ -26,19 +26,20 @@ defmodule CredoHotUpgrades.Check.NoNif do
   @impl true
   def run(%SourceFile{} = source_file, params) do
     issue_meta = IssueMeta.for(source_file, params)
-    Credo.Code.prewalk(source_file, &traverse(&1, &2, issue_meta))
+    aliases = source_file |> Credo.SourceFile.ast() |> AST.aliases()
+    Credo.Code.prewalk(source_file, &traverse(&1, &2, issue_meta, aliases))
   end
 
   # `use Rustler` and `use Zig` define the function that loads the library
-  defp traverse({:use, _, [{:__aliases__, _, [library]} | _]} = ast, issues, issue_meta)
+  defp traverse({:use, _, [{:__aliases__, _, [library]} | _]} = ast, issues, issue_meta, _aliases)
        when library in [:Rustler, :Zig] do
     {ast, [issue_for(issue_meta, ast, "use #{library}") | issues]}
   end
 
-  defp traverse(ast, issues, issue_meta) do
+  defp traverse(ast, issues, issue_meta, aliases) do
     case AST.remote_call_mfa(ast) do
       {module, :load_nif, 2} ->
-        if AST.module_name(module) in [":erlang", "erlang"] do
+        if AST.module_name(module, aliases) in [":erlang", "erlang"] do
           {ast, [issue_for(issue_meta, ast, "load_nif") | issues]}
         else
           {ast, issues}

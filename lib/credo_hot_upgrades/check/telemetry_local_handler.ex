@@ -24,13 +24,14 @@ defmodule CredoHotUpgrades.Check.TelemetryLocalHandler do
   @impl true
   def run(%SourceFile{} = source_file, params) do
     issue_meta = IssueMeta.for(source_file, params)
-    Credo.Code.prewalk(source_file, &traverse(&1, &2, issue_meta))
+    aliases = source_file |> Credo.SourceFile.ast() |> AST.aliases()
+    Credo.Code.prewalk(source_file, &traverse(&1, &2, issue_meta, aliases))
   end
 
-  defp traverse(ast, issues, issue_meta) do
+  defp traverse(ast, issues, issue_meta, aliases) do
     case AST.remote_call_mfa(ast) do
       {module, fun, 4} when fun in [:attach, :attach_many] ->
-        if telemetry?(module) and closure_argument?(ast) do
+        if telemetry?(module, aliases) and closure_argument?(ast) do
           {ast, [issue_for(issue_meta, ast, fun) | issues]}
         else
           {ast, issues}
@@ -41,7 +42,8 @@ defmodule CredoHotUpgrades.Check.TelemetryLocalHandler do
     end
   end
 
-  defp telemetry?(module), do: AST.module_name(module) in [":telemetry", "telemetry"]
+  defp telemetry?(module, aliases),
+    do: AST.module_name(module, aliases) in [":telemetry", "telemetry"]
 
   defp closure_argument?({_, _, args}) when length(args) == 4 do
     args |> Enum.at(2) |> AST.closure?()

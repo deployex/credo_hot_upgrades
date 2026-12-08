@@ -66,4 +66,20 @@ defmodule CredoHotUpgrades.Check.ClosureInOptionsTest do
 
     assert [] = issues(ClosureInOptions, source)
   end
+
+  test "flags {Task, fn} through an alias, as: T" do
+    source = """
+    defmodule MyApp.Supervisor do
+      alias Task, as: T
+
+      def children do
+        [{T, fn -> warm_cache() end}]
+      end
+
+      defp warm_cache, do: :ok
+    end
+    """
+
+    assert ["{Task, fn}"] = triggers(ClosureInOptions, source)
+  end
 end

@@ -25,31 +25,32 @@ defmodule CredoHotUpgrades.Check.LoggerLocalFilter do
   @impl true
   def run(%SourceFile{} = source_file, params) do
     issue_meta = IssueMeta.for(source_file, params)
-    Credo.Code.prewalk(source_file, &traverse(&1, &2, issue_meta))
+    aliases = source_file |> Credo.SourceFile.ast() |> AST.aliases()
+    Credo.Code.prewalk(source_file, &traverse(&1, &2, issue_meta, aliases))
   end
 
-  defp traverse(ast, issues, issue_meta) do
+  defp traverse(ast, issues, issue_meta, aliases) do
     case AST.remote_call_mfa(ast) do
       {module, :add_primary_filter, 2} ->
-        check_filter_arg(module, ast, 1, issues, issue_meta, "add_primary_filter")
+        check_filter_arg(module, ast, 1, issues, issue_meta, aliases, "add_primary_filter")
 
       {module, :add_handler_filter, 3} ->
-        check_filter_arg(module, ast, 2, issues, issue_meta, "add_handler_filter")
+        check_filter_arg(module, ast, 2, issues, issue_meta, aliases, "add_handler_filter")
 
       _ ->
         {ast, issues}
     end
   end
 
-  defp check_filter_arg(module, {_, _, args} = ast, index, issues, issue_meta, fun_name) do
-    if logger?(module) and filter_tuple_has_closure?(Enum.at(args, index)) do
+  defp check_filter_arg(module, {_, _, args} = ast, index, issues, issue_meta, aliases, fun_name) do
+    if logger?(module, aliases) and filter_tuple_has_closure?(Enum.at(args, index)) do
       {ast, [issue_for(issue_meta, ast, fun_name) | issues]}
     else
       {ast, issues}
     end
   end
 
-  defp logger?(module), do: AST.module_name(module) in [":logger", "logger"]
+  defp logger?(module, aliases), do: AST.module_name(module, aliases) in [":logger", "logger"]
 
   defp filter_tuple_has_closure?({:{}, _, [fun_ast, _extra]}), do: AST.closure?(fun_ast)
   defp filter_tuple_has_closure?({fun_ast, _extra}), do: AST.closure?(fun_ast)

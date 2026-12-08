@@ -60,6 +60,24 @@ defmodule CredoHotUpgrades.Check.ProcessDictionaryStateTest do
     assert [] = issues(ProcessDictionaryState, source)
   end
 
+  test "flags Process.put through an alias, as: P" do
+    source = """
+    defmodule MyApp.Worker do
+      use GenServer
+      alias Process, as: P
+
+      def init(_opts), do: {:ok, %{}}
+
+      def handle_call(:bump, _from, state) do
+        P.put(:count, 1)
+        {:reply, :ok, state}
+      end
+    end
+    """
+
+    assert ["Process.put"] = triggers(ProcessDictionaryState, source)
+  end
+
   test "looks at a callback that has a rescue block" do
     source = """
     defmodule MyApp.Worker do

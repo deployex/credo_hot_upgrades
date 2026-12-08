@@ -42,4 +42,19 @@ defmodule CredoHotUpgrades.Check.NoNifTest do
 
     assert ["use Rustler", "use Zig"] = NoNif |> triggers(source) |> Enum.sort()
   end
+
+  test "flags :erlang.load_nif through an alias, as: E" do
+    source = """
+    defmodule MyApp.Native do
+      alias :erlang, as: E
+      @on_load :load_nif
+
+      def load_nif do
+        E.load_nif('./priv/native', 0)
+      end
+    end
+    """
+
+    assert ["load_nif"] = triggers(NoNif, source)
+  end
 end

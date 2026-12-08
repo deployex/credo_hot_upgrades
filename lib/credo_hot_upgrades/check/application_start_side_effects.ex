@@ -50,16 +50,17 @@ defmodule CredoHotUpgrades.Check.ApplicationStartSideEffects do
   def run(%SourceFile{} = source_file, params) do
     issue_meta = IssueMeta.for(source_file, params)
     allowed = @always_allowed ++ Params.get(params, :allowed, __MODULE__)
-    Credo.Code.prewalk(source_file, &traverse(&1, &2, issue_meta, allowed))
+    aliases = source_file |> Credo.SourceFile.ast() |> AST.aliases()
+    Credo.Code.prewalk(source_file, &traverse(&1, &2, issue_meta, allowed, aliases))
   end
 
-  defp traverse({:defmodule, _, _} = ast, issues, issue_meta, allowed) do
+  defp traverse({:defmodule, _, _} = ast, issues, issue_meta, allowed, aliases) do
     if AST.uses_behaviour?(ast, :Application) do
       clauses = AST.def_clauses(ast, :start)
 
       new_issues =
-        Enum.flat_map(clauses, &side_effects_in_clause(&1, issue_meta)) ++
-          Enum.flat_map(clauses, &unused_calls_in_clause(&1, issue_meta, allowed))
+        Enum.flat_map(clauses, &side_effects_in_clause(&1, issue_meta, aliases)) ++
+          Enum.flat_map(clauses, &unused_calls_in_clause(&1, issue_meta, allowed, aliases))
 
       {ast, new_issues ++ issues}
     else
@@ -67,16 +68,16 @@ defmodule CredoHotUpgrades.Check.ApplicationStartSideEffects do
     end
   end
 
-  defp traverse(ast, issues, _issue_meta, _allowed), do: {ast, issues}
+  defp traverse(ast, issues, _issue_meta, _allowed, _aliases), do: {ast, issues}
 
   # Every statement of start/2 but the last, when it is a call whose result is
   # not used: written alone, or matched against a pattern that binds nothing.
-  defp unused_calls_in_clause(clause, issue_meta, allowed) do
+  defp unused_calls_in_clause(clause, issue_meta, allowed, aliases) do
     case AST.clause_blocks(clause) do
       [{:do, {:__block__, _, statements}} | _] ->
         statements
         |> Enum.drop(-1)
-        |> Enum.map(&unused_call/1)
+        |> Enum.map(&unused_call(&1, aliases))
         |> Enum.reject(&(is_nil(&1) or listed?(&1) or allowed?(&1, allowed)))
         |> Enum.map(&unused_call_issue(issue_meta, &1))
 
@@ -85,23 +86,23 @@ defmodule CredoHotUpgrades.Check.ApplicationStartSideEffects do
     end
   end
 
-  defp unused_call({:=, _, [pattern, call]}) do
-    if binds_nothing?(pattern), do: unused_call(call)
+  defp unused_call({:=, _, [pattern, call]}, aliases) do
+    if binds_nothing?(pattern), do: unused_call(call, aliases)
   end
 
-  defp unused_call({{:., _, [module, fun]}, _, args} = call)
+  defp unused_call({{:., _, [module, fun]}, _, args} = call, aliases)
        when is_atom(fun) and is_list(args) do
-    case AST.module_name(module) do
+    case AST.module_name(module, aliases) do
       nil -> nil
       name -> {call, name, fun}
     end
   end
 
-  defp unused_call({fun, meta, args} = call) when is_atom(fun) and is_list(args) do
+  defp unused_call({fun, meta, args} = call, _aliases) when is_atom(fun) and is_list(args) do
     if local_call?(fun, meta), do: {call, nil, fun}
   end
 
-  defp unused_call(_), do: nil
+  defp unused_call(_, _aliases), do: nil
 
   # A call to a function of the module, not a special form, an operator or a macro
   # such as `if` or `case`, which are written without parentheses.
@@ -140,28 +141,29 @@ defmodule CredoHotUpgrades.Check.ApplicationStartSideEffects do
     )
   end
 
-  defp side_effects_in_clause(clause, issue_meta) do
+  defp side_effects_in_clause(clause, issue_meta, aliases) do
     case AST.clause_blocks(clause) do
       nil ->
         []
 
       blocks ->
-        {_, found} = Macro.prewalk(blocks, [], &collect_side_effect(&1, &2, issue_meta))
+        {_, found} = Macro.prewalk(blocks, [], &collect_side_effect(&1, &2, issue_meta, aliases))
         found
     end
   end
 
-  defp collect_side_effect(node, acc, issue_meta) do
-    case matched_side_effect(node) do
+  defp collect_side_effect(node, acc, issue_meta, aliases) do
+    case matched_side_effect(node, aliases) do
       nil -> {node, acc}
       {module, fun} -> {node, [issue_for(issue_meta, node, module, fun) | acc]}
     end
   end
 
-  defp matched_side_effect(node) do
+  defp matched_side_effect(node, aliases) do
     case AST.remote_call_mfa(node) do
       {module, fun, _arity} ->
-        if {AST.module_name(module), fun} in @side_effects, do: {module, fun}
+        name = AST.module_name(module, aliases)
+        if {name, fun} in @side_effects, do: {name, fun}
 
       nil ->
         nil
@@ -171,10 +173,10 @@ defmodule CredoHotUpgrades.Check.ApplicationStartSideEffects do
   defp issue_for(issue_meta, node, module, fun) do
     format_issue(issue_meta,
       message:
-        "#{AST.module_name(module)}.#{fun} called in Application.start/2. A hot upgrade " <>
+        "#{module}.#{fun} called in Application.start/2. A hot upgrade " <>
           "does not run start/2 again, so this never refreshes without a full deploy. Do " <>
           "it in a supervised process, or expose a function an upgrade can call again.",
-      trigger: "#{AST.module_name(module)}.#{fun}",
+      trigger: "#{module}.#{fun}",
       line_no: AST.line(node)
     )
   end

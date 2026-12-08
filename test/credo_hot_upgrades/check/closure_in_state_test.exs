@@ -240,4 +240,22 @@ defmodule CredoHotUpgrades.Check.ClosureInStateTest do
 
     assert [] = issues(ClosureInState, source)
   end
+
+  test "flags a closure kept with :ets.insert through an alias, as: E" do
+    source = """
+    defmodule MyApp.Worker do
+      use GenServer
+      alias :ets, as: E
+
+      def init(_opts), do: {:ok, %{}}
+
+      def handle_cast(:watch, state) do
+        E.insert(:jobs, {1, fn -> :run end})
+        {:noreply, state}
+      end
+    end
+    """
+
+    assert ["ets.insert"] = triggers(ClosureInState, source)
+  end
 end

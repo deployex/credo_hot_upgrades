@@ -39,15 +39,16 @@ defmodule CredoHotUpgrades.Check.SupervisorInitSideEffects do
   @impl true
   def run(%SourceFile{} = source_file, params) do
     issue_meta = IssueMeta.for(source_file, params)
-    Credo.Code.prewalk(source_file, &traverse(&1, &2, issue_meta))
+    aliases = source_file |> Credo.SourceFile.ast() |> AST.aliases()
+    Credo.Code.prewalk(source_file, &traverse(&1, &2, issue_meta, aliases))
   end
 
-  defp traverse({:defmodule, _, _} = ast, issues, issue_meta) do
+  defp traverse({:defmodule, _, _} = ast, issues, issue_meta, aliases) do
     if AST.uses_behaviour?(ast, :Supervisor) do
       new_issues =
         ast
         |> AST.def_clauses(:init)
-        |> Enum.flat_map(&side_effects_in_clause(&1, issue_meta))
+        |> Enum.flat_map(&side_effects_in_clause(&1, issue_meta, aliases))
 
       {ast, new_issues ++ issues}
     else
@@ -55,30 +56,31 @@ defmodule CredoHotUpgrades.Check.SupervisorInitSideEffects do
     end
   end
 
-  defp traverse(ast, issues, _issue_meta), do: {ast, issues}
+  defp traverse(ast, issues, _issue_meta, _aliases), do: {ast, issues}
 
-  defp side_effects_in_clause(clause, issue_meta) do
+  defp side_effects_in_clause(clause, issue_meta, aliases) do
     case AST.clause_blocks(clause) do
       nil ->
         []
 
       blocks ->
-        {_, found} = Macro.prewalk(blocks, [], &collect_side_effect(&1, &2, issue_meta))
+        {_, found} = Macro.prewalk(blocks, [], &collect_side_effect(&1, &2, issue_meta, aliases))
         found
     end
   end
 
-  defp collect_side_effect(node, acc, issue_meta) do
-    case matched_side_effect(node) do
+  defp collect_side_effect(node, acc, issue_meta, aliases) do
+    case matched_side_effect(node, aliases) do
       nil -> {node, acc}
       {module, fun} -> {node, [issue_for(issue_meta, node, module, fun) | acc]}
     end
   end
 
-  defp matched_side_effect(node) do
+  defp matched_side_effect(node, aliases) do
     case AST.remote_call_mfa(node) do
       {module, fun, _arity} ->
-        if {AST.module_name(module), fun} in @side_effects, do: {module, fun}
+        name = AST.module_name(module, aliases)
+        if {name, fun} in @side_effects, do: {name, fun}
 
       nil ->
         nil
@@ -88,10 +90,10 @@ defmodule CredoHotUpgrades.Check.SupervisorInitSideEffects do
   defp issue_for(issue_meta, node, module, fun) do
     format_issue(issue_meta,
       message:
-        "#{AST.module_name(module)}.#{fun} called in a supervisor's init/1. A hot " <>
+        "#{module}.#{fun} called in a supervisor's init/1. A hot " <>
           "upgrade of this supervisor runs init/1 again, on the live process. Do it in " <>
           "a child of the supervisor, which is started once.",
-      trigger: "#{AST.module_name(module)}.#{fun}",
+      trigger: "#{module}.#{fun}",
       line_no: AST.line(node)
     )
   end

@@ -60,4 +60,17 @@ defmodule CredoHotUpgrades.Check.CompileTimeEnvTest do
 
     assert [] = issues(CompileTimeEnv, source)
   end
+
+  test "flags Application.get_env through an alias, as: App" do
+    source = """
+    defmodule MyApp.Config do
+      alias Application, as: App
+      @url App.get_env(:my_app, :url)
+
+      def url, do: @url
+    end
+    """
+
+    assert ["@url"] = triggers(CompileTimeEnv, source)
+  end
 end
