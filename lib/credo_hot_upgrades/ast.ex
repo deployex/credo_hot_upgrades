@@ -71,6 +71,28 @@ defmodule CredoHotUpgrades.AST do
   def remote_call?(_), do: false
 
   @doc """
+  True for a function call written where a value is expected: `Mod.fun(...)`,
+  `:mod.fun(...)`, or a bare `fun(...)` written with parentheses, so it runs
+  right there rather than holding a value already computed.
+
+  False for a literal, a variable, a module attribute, an anonymous function,
+  a capture, and a macro or operator written without the parentheses of a
+  call: `if`, `case`, `+`, a sigil. Each of those is either not a call at
+  all, or no narrower than this check needs: a capture and an anonymous
+  function do not run until something calls them, data stays data, and a
+  macro without a call's own parentheses is not what a config value flags
+  this check for.
+  """
+  def call?(ast), do: remote_call?(ast) or bare_local_call?(ast)
+
+  defp bare_local_call?({name, meta, args}) when is_atom(name) and is_list(args) do
+    Keyword.has_key?(meta, :closing) and not Macro.operator?(name, length(args)) and
+      name not in [:__block__, :%{}, :{}, :<<>>, :fn]
+  end
+
+  defp bare_local_call?(_), do: false
+
+  @doc """
   The `{module_ast, function_name, arity}` of a remote call, or `nil`.
 
   `module_ast` is the raw alias/atom AST, use `module_name/1` to turn it

@@ -9,6 +9,7 @@ files = %{excluded: [~r"(^|/)test/"]}
       name: "default",
       checks: [
         {CredoHotUpgrades.Check.CompileTimeEnv, files: files},
+        {CredoHotUpgrades.Check.CompileTimeDefault, files: files},
         {CredoHotUpgrades.Check.ClosureInState, files: files},
         {CredoHotUpgrades.Check.TelemetryLocalHandler, files: files},
         {CredoHotUpgrades.Check.LoggerLocalFilter, files: files},
