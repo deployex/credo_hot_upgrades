@@ -40,6 +40,7 @@ The message ends with the fix.
 | `SupervisorInitSideEffects` | setup done in a supervisor's `init/1`, which an upgrade runs a second time | Do it in a child of the supervisor |
 | `LiveViewClosure` | `fn` or `&local/1` kept in a LiveView socket by `attach_hook`, `assign` or a stream `dom_id:` | Use `&__MODULE__.name/arity`, or keep data and call the function where it is used |
 | `CacheWithoutCodeChange` | a GenServer fills `:persistent_term` or ETS and has no `code_change/3` | Define `code_change/3` and rebuild the cache in it |
+| `CompileTimeDefault` | a call kept as a `defstruct` default, or as `default:` in an Ecto `field` or an Ash `attribute`, freezes the value of this module's build | Compute it in a constructor function, `autogenerate: {module, function, args}` for Ecto, or a captured function or `{module, function, args}` for Ash |
 
 ## Rules for the fixes
 
